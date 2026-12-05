@@ -37,6 +37,7 @@ import { createListingDiscoveryRouter } from "./modules/listing/listing-discover
 import { createChatModule } from "./modules/chat";
 import { createNotificationModule } from "./modules/notification";
 import { createReminderModule } from "./modules/reminder";
+import type { Logger } from "pino";
 
 /** Lắp ghép storage local riêng cho development hoặc adapter S3-compatible đã cấu hình cho production. */
 export function createStorage(config: AuthConfig): ObjectStore {
@@ -66,12 +67,15 @@ export function createStorage(config: AuthConfig): ObjectStore {
 export function createFeatures(
   db: PrismaClient,
   config: AuthConfig,
-  providers?: AuthProviders,
-  storage: ObjectStore = createStorage(config),
-  namespace?: string,
+  {
+    providers,
+    storage = createStorage(config),
+    namespace,
+    logger,
+  }: { providers?: AuthProviders; storage?: ObjectStore; namespace?: string; logger?: Logger } = {},
 ) {
-  const auth = createAuthModule(db, config, providers, undefined, namespace);
-  const notifications = createNotificationModule(db, auth.sessions);
+  const auth = createAuthModule(db, config, { providers, namespace, logger });
+  const notifications = createNotificationModule(db, auth.sessions, logger);
   const chat = createChatModule(db, auth.sessions, storage, (userId, conversationId) =>
     notifications.presence.isViewing(userId, conversationId),
   );
@@ -116,6 +120,7 @@ export function createFeatures(
     ),
     auth.credentials,
     auth.sessions,
+    logger,
   );
   return {
     ...auth,

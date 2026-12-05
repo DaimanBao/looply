@@ -5,10 +5,18 @@ import { createAuthFixture, type AuthFixture } from "../helpers/auth-fixture";
 import { publicProfile } from "../../src/modules/user/user.service";
 import { UserRepository } from "../../src/modules/user/user.repository";
 import { CleanupRepository } from "../../src/jobs/cleanup.repository";
+import { createLogger } from "../../src/shared/logger/logger";
 
 let fixture: AuthFixture;
+let logs: string[];
 beforeEach(async () => {
-  fixture = await createAuthFixture();
+  logs = [];
+  fixture = await createAuthFixture(undefined, {
+    logger: createLogger("warn", {
+      /** Kiểm tra JSON xuất thật từ logger thay vì chỉ kiểm tra arguments. */
+      write: (line) => logs.push(line),
+    }),
+  });
 });
 afterEach(async () => {
   if (fixture) await fixture.dispose();
@@ -201,6 +209,21 @@ describe("Account deletion, preservation and crash recovery", () => {
     });
     expect(failed.status).toBe("FAILED");
     expect(failed.lastError).toBe("CLEANUP_RETRY");
+    expect(logs.map((line) => JSON.parse(line))).toEqual([
+      expect.objectContaining({
+        worker: "account-media-cleanup",
+        eventId: failed.id,
+        eventType: "account.delete",
+        attempt: failed.attempts,
+        operation: "delete-account",
+        decision: "retry-scheduled",
+        code: "CLEANUP_RETRY",
+        nextRetryAt: failed.nextRetryAt?.toISOString(),
+      }),
+    ]);
+    for (const hidden of [data.owner.id, data.owner.email, "Fixture storage outage"]) {
+      if (hidden) expect(logs.join()).not.toContain(hidden);
+    }
     await expect(
       fixture.identity.passwordLogin({
         username: data.owner.username,
@@ -213,6 +236,7 @@ describe("Account deletion, preservation and crash recovery", () => {
       data: { nextRetryAt: new Date(0) },
     });
     await fixture.cleanup.runOnce();
+    expect(logs).toHaveLength(1);
     const deleted = await fixture.db.user.findUniqueOrThrow({ where: { id: data.owner.id } });
     expect(deleted).toMatchObject({
       id: data.owner.id,

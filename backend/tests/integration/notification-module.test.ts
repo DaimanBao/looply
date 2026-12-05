@@ -7,6 +7,7 @@ import type { Principal } from "../../src/modules/auth";
 import { NotificationOutboxRepository } from "../../src/modules/notification/notification-outbox.repository";
 import { NotificationWorker } from "../../src/modules/notification/notification.worker";
 import { ChatRepository } from "../../src/modules/chat/chat.repository";
+import { createLogger } from "../../src/shared/logger/logger";
 
 let fixture: AuthFixture;
 let sender: Principal;
@@ -14,8 +15,14 @@ let recipient: Principal;
 let token: string;
 let otherToken: string;
 let conversationId: string;
+let logs: string[];
 beforeEach(async () => {
-  fixture = await createAuthFixture();
+  logs = [];
+  const logger = createLogger("warn", {
+    /** Giữ nguyên JSON do Pino ghi để kiểm tra cả các trường không được phép xuất hiện. */
+    write: (line) => logs.push(line),
+  });
+  fixture = await createAuthFixture(undefined, { logger });
   const first = await fixture.user();
   const second = await fixture.user();
   const third = await fixture.user();
@@ -264,10 +271,11 @@ describe("Notification PostgreSQL/HTTP integration", () => {
 
   it("rolls back Notification and receipt on consumer failure and retries without duplicates", async () => {
     await send();
+    const privateValue = "fixture-private-message-and-token";
     const original = NotificationOutboxRepository.prototype.complete;
     vi.spyOn(NotificationOutboxRepository.prototype, "complete")
       .mockImplementationOnce(async () => {
-        throw new Error("Injected completion failure");
+        throw new Error(privateValue);
       })
       .mockImplementation(original);
     await fixture.notifications.worker.runOnce();
@@ -277,6 +285,18 @@ describe("Notification PostgreSQL/HTTP integration", () => {
     });
     expect(event.status).toBe("FAILED");
     expect(event.lastError).toBe("NOTIFICATION_RETRY");
+    expect(logs.map((line) => JSON.parse(line))).toEqual([
+      expect.objectContaining({
+        worker: "notification",
+        eventId: event.id,
+        eventType: event.eventType,
+        attempt: 1,
+        operation: "process",
+        decision: "retry-scheduled",
+        nextRetryAt: event.nextRetryAt?.toISOString(),
+      }),
+    ]);
+    expect(logs.join()).not.toContain(privateValue);
     expect(await fixture.db.processedEvent.count({ where: { eventId: event.id } })).toBe(0);
     await fixture.db.outboxEvent.update({
       where: { id: event.id },
@@ -289,6 +309,38 @@ describe("Notification PostgreSQL/HTTP integration", () => {
         where: { eventId: event.id, consumerName: "notification" },
       }),
     ).toBe(1);
+    expect(logs).toHaveLength(1);
+  });
+
+  it("keeps durable completion when a realtime listener fails and logs only safe delivery metadata", async () => {
+    await send();
+    const privateValue = "fixture-otp-and-authorization-header";
+    fixture.notifications.events.subscribe(() => {
+      throw new Error(privateValue);
+    });
+    const otherListener = vi.fn(async () => {});
+    fixture.notifications.events.subscribe(otherListener);
+    const fail = vi.spyOn(NotificationOutboxRepository.prototype, "fail");
+    await drain();
+    expect(otherListener).toHaveBeenCalledTimes(1);
+    expect(fail).not.toHaveBeenCalled();
+    const event = await fixture.db.outboxEvent.findFirstOrThrow({
+      where: { aggregateId: conversationId, eventType: "chat.message.created" },
+    });
+    expect(event).toMatchObject({ status: "PROCESSED", attempts: 1, lastError: null });
+    expect(await fixture.db.processedEvent.count({ where: { eventId: event.id } })).toBe(1);
+    expect((await list()).data).toHaveLength(1);
+    expect(logs.map((line) => JSON.parse(line))).toEqual([
+      expect.objectContaining({
+        eventId: event.id,
+        operation: "publish",
+        code: "NOTIFICATION_DELIVERY_FAILED",
+        decision: "durable-completion-kept",
+        failedDeliveries: 1,
+      }),
+    ]);
+    expect(logs.join()).not.toContain(privateValue);
+    expect(logs.join()).not.toContain(recipient.userId);
   });
 
   it("fences stale leases so an old worker cannot publish Notification or overwrite the newer claim", async () => {
@@ -301,7 +353,11 @@ describe("Notification PostgreSQL/HTTP integration", () => {
       data: { attempts: { increment: 1 } },
     });
     vi.spyOn(repository, "claim").mockResolvedValueOnce(claimed);
-    await new NotificationWorker(repository, fixture.notifications.events).runOnce();
+    const warn = vi.fn();
+    const logger = createLogger("silent");
+    vi.spyOn(logger, "warn").mockImplementation(warn);
+    await new NotificationWorker(repository, fixture.notifications.events, logger).runOnce();
+    expect(warn).not.toHaveBeenCalled();
     expect(await fixture.db.notification.count({ where: { conversationId } })).toBe(0);
     const current = await fixture.db.outboxEvent.findUniqueOrThrow({ where: { id: claimed.id } });
     expect(current.status).toBe("PROCESSING");

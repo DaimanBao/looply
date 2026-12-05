@@ -199,17 +199,19 @@ export class NotificationOutboxRepository {
   }
 
   /** Retry bền vững không log payload, credentials hoặc exception từ database. */
-  async fail(event: NotificationEvent): Promise<void> {
-    await this.db.outboxEvent.updateMany({
+  async fail(event: NotificationEvent): Promise<Date | null> {
+    const nextRetryAt = new Date(
+      Date.now() + Math.min(3600, 2 ** Math.min(12, event.attempts)) * 1000,
+    );
+    const result = await this.db.outboxEvent.updateMany({
       where: { id: event.id, status: "PROCESSING", attempts: event.attempts },
       data: {
         status: "FAILED",
         lockedUntil: null,
         lastError: "NOTIFICATION_RETRY",
-        nextRetryAt: new Date(
-          Date.now() + Math.min(3600, 2 ** Math.min(12, event.attempts)) * 1000,
-        ),
+        nextRetryAt,
       },
     });
+    return result.count === 1 ? nextRetryAt : null;
   }
 }

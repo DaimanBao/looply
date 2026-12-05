@@ -3,6 +3,8 @@ import type { DeletionRepository } from "./deletion.repository";
 import type { CleanupRepository, CleanupEvent } from "../../../jobs";
 import type { CredentialService, SessionService } from "../../auth";
 import type { MediaCleanupService } from "../../media";
+import type { Logger } from "pino";
+import { warnJob } from "../../../jobs/job-diagnostics";
 
 export class AccountCleanup {
   /** Giữ xóa object ngoài transaction database, tiếp tục theo trạng thái vòng đời/media hiện có. */
@@ -12,6 +14,7 @@ export class AccountCleanup {
     private readonly media: MediaCleanupService,
     private readonly credentials: CredentialService,
     private readonly sessions: SessionService,
+    private readonly logger?: Logger,
   ) {}
 
   /** Luôn phát hiện upload hết hạn và dành một lượt Media, kể cả khi hàng đợi account chưa rỗng. */
@@ -24,6 +27,8 @@ export class AccountCleanup {
   async runOnce(eventType?: CleanupEvent["eventType"]): Promise<boolean> {
     const event = await this.jobs.claim(eventType);
     if (!event) return false;
+    let operation: "delete-account" | "delete-media" | "complete" =
+      event.eventType === "account.delete" ? "delete-account" : "delete-media";
     try {
       if (event.eventType === "account.delete") await this.deleteAccount(event);
       else
@@ -31,9 +36,26 @@ export class AccountCleanup {
           z.object({ mediaId: z.uuid() }).parse(event.payload).mediaId,
           event.aggregateId,
         );
+      operation = "complete";
       await this.jobs.complete(event);
-    } catch {
-      await this.jobs.fail(event);
+    } catch (error) {
+      const nextRetryAt = await this.jobs.fail(event);
+      if (nextRetryAt) {
+        warnJob(
+          this.logger,
+          {
+            worker: "account-media-cleanup",
+            eventId: event.id,
+            eventType: event.eventType,
+            attempt: event.attempts,
+            operation,
+            code: error instanceof z.ZodError ? "CLEANUP_INVALID_PAYLOAD" : "CLEANUP_RETRY",
+            decision: "retry-scheduled",
+            nextRetryAt,
+          },
+          "Cleanup processing failed",
+        );
+      }
     }
     return true;
   }

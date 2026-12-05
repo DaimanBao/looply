@@ -14,6 +14,7 @@ import { GoogleOidcVerifier } from "./providers/google-verifier";
 import { createAuthController } from "./http/auth.controller";
 import { createAuthRouter } from "./auth.routes";
 import type { GoogleVerifier, MessageProvider, PasswordScreen } from "./auth.types";
+import type { Logger } from "pino";
 
 export type AuthProviders = {
   sms: MessageProvider;
@@ -49,9 +50,12 @@ function createAuthProviders(config: AuthConfig): AuthProviders {
 export function createAuthModule(
   db: PrismaClient,
   config: AuthConfig,
-  providers: AuthProviders = createAuthProviders(config),
-  redis = new RedisStore(config.REDIS_URL),
-  namespace = "looply:auth:",
+  {
+    logger,
+    providers = createAuthProviders(config),
+    redis = new RedisStore(config.REDIS_URL, logger),
+    namespace = "looply:auth:",
+  }: { logger?: Logger; providers?: AuthProviders; redis?: RedisStore; namespace?: string } = {},
 ) {
   const repository = new AuthRepository(db);
   const ephemeral = new EphemeralAuth(redis, config.AUTH_OTP_PEPPER, namespace, {

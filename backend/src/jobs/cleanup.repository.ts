@@ -53,17 +53,19 @@ export class CleanupRepository {
   }
 
   /** Thử lại với backoff giới hạn và mã lỗi an toàn cố định, không chứa storage key hay nội dung exception. */
-  async fail(event: CleanupEvent): Promise<void> {
-    await this.db.outboxEvent.updateMany({
+  async fail(event: CleanupEvent): Promise<Date | null> {
+    const nextRetryAt = new Date(
+      Date.now() + Math.min(3600, 2 ** Math.min(event.attempts, 12)) * 1000,
+    );
+    const result = await this.db.outboxEvent.updateMany({
       where: { id: event.id, attempts: event.attempts, status: "PROCESSING" },
       data: {
         status: "FAILED",
         lockedUntil: null,
-        nextRetryAt: new Date(
-          Date.now() + Math.min(3600, 2 ** Math.min(event.attempts, 12)) * 1000,
-        ),
+        nextRetryAt,
         lastError: "CLEANUP_RETRY",
       },
     });
+    return result.count === 1 ? nextRetryAt : null;
   }
 }

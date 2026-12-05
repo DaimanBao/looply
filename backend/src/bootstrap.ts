@@ -18,8 +18,11 @@ export function createBackend(config: AppConfig, authConfig: AuthConfig) {
     throw new Error("Auth cookie origins must be allowed by credentialed CORS configuration");
   const logger = createLogger(config.logLevel);
   const database = createPrismaClient(config);
-  const features = createFeatures(database, authConfig);
-  const cleanup = new CleanupLoop(features.cleanup, logger);
+  const features = createFeatures(database, authConfig, { logger });
+  const cleanup = new CleanupLoop(
+    features.cleanup,
+    logger.child({ worker: "account-media-cleanup" }),
+  );
   const app = createApp({ config: config.http, logger, featureRouters: features.routers });
   const server = createServer(app);
   const chatRealtime = attachChatRealtime(
@@ -29,16 +32,23 @@ export function createBackend(config: AppConfig, authConfig: AuthConfig) {
     authConfig.origins,
     features.notifications,
   );
-  const chatCleanup = new CleanupLoop(features.chat.retention, logger);
-  const notificationWorker = new CleanupLoop(features.notifications.worker, logger);
+  const chatCleanup = new CleanupLoop(
+    features.chat.retention,
+    logger.child({ worker: "chat-retention" }),
+  );
+  const notificationWorker = new CleanupLoop(
+    features.notifications.worker,
+    logger.child({ worker: "notification" }),
+  );
   const runtime = createServerRuntime({
     server,
     database,
     logger,
     config,
     services: {
-      /** Đóng websocket trước khi HTTP chờ các kết nối nâng cấp hoàn tất. */
+      /** Dừng reconnect và đóng websocket trước khi HTTP chờ các kết nối hoàn tất. */
       beforeStop() {
+        features.redis.stopReconnecting();
         chatRealtime.stop();
       },
       /** Redis phải sẵn sàng trước khi nhận yêu cầu xác thực; worker chỉ chạy sau khi các phụ thuộc kết nối. */
