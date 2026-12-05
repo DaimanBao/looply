@@ -28,12 +28,18 @@ export class CleanupLoop {
     try {
       if (await this.cleanup.runBeforeBatch?.()) processed++;
     } catch {
-      this.logger.error({ code: "CLEANUP_UNAVAILABLE" }, "Cleanup will retry");
+      this.logger.error(
+        { code: "CLEANUP_UNAVAILABLE", operation: "before-batch" },
+        "Worker poll failed",
+      );
     }
     try {
       for (; processed < 10; processed++) if (!(await this.cleanup.runOnce())) break;
     } catch {
-      this.logger.error({ code: "CLEANUP_UNAVAILABLE" }, "Cleanup will retry");
+      this.logger.error(
+        { code: "CLEANUP_UNAVAILABLE", operation: "run-once" },
+        "Worker poll failed",
+      );
     }
   }
 

@@ -17,8 +17,15 @@ let fixture: AuthFixture;
 let cleanup: MediaCleanupService;
 let repository: MediaCleanupRepository;
 let listingMedia: ListingMediaService;
+let logs: string[];
 beforeEach(async () => {
-  fixture = await createAuthFixture();
+  logs = [];
+  fixture = await createAuthFixture(undefined, {
+    logger: createLogger("warn", {
+      /** Dùng JSON thực để kiểm tra mã lỗi và loại bỏ storage key khỏi log. */
+      write: (line) => logs.push(line),
+    }),
+  });
   repository = new MediaCleanupRepository(fixture.db);
   cleanup = new MediaCleanupService(repository, fixture.storage);
   listingMedia = new ListingMediaService(new ListingMediaRepository(fixture.db), fixture.storage);
@@ -324,6 +331,17 @@ describe("Listing Media lifecycle and committed cleanup", () => {
     });
     expect(mediaJob).toMatchObject({ status: "FAILED", attempts: 1 });
     expect(mediaJob.nextRetryAt).not.toBeNull();
+    expect(logs.map((line) => JSON.parse(line))).toEqual([
+      expect.objectContaining({
+        eventId: mediaJob.id,
+        eventType: "media.cleanup",
+        attempt: 1,
+        operation: "delete-media",
+        decision: "retry-scheduled",
+        nextRetryAt: mediaJob.nextRetryAt?.toISOString(),
+      }),
+    ]);
+    expect(logs.join()).not.toContain(expired.asset.storageKey);
     expect(mediaJob.lockedUntil).toBeNull();
     expect(fixture.objects.has(expired.asset.storageKey)).toBe(true);
     const backlogWhere = { id: { in: backlog.map((row) => row.id) } };
@@ -340,6 +358,7 @@ describe("Listing Media lifecycle and committed cleanup", () => {
       data: { nextRetryAt: new Date(0) },
     });
     await poll();
+    expect(logs).toHaveLength(1);
     expect(await fixture.db.outboxEvent.findUnique({ where: { id: mediaJob.id } })).toMatchObject({
       status: "PROCESSED",
       attempts: 2,

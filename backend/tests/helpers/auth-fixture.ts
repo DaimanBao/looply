@@ -11,14 +11,23 @@ import { getTestDatabaseUrl } from "./test-database";
 import { AppError } from "../../src/shared/errors/app-error";
 import type { GoogleIdentity } from "../../src/modules/auth/auth.types";
 import type { ObjectStore } from "../../src/modules/media";
+import type { Logger } from "pino";
 
 export type AuthFixture = Awaited<ReturnType<typeof createAuthFixture>>;
 
 /** Xác minh đích PostgreSQL/Redis thật trước mọi ghi fixture; mỗi thay đổi có UUID hoặc namespace riêng. */
-export async function createAuthFixture(storageOverride?: ObjectStore) {
+export async function createAuthFixture(
+  storageOverride?: ObjectStore,
+  options?: { redisUrl?: string; logger?: Logger },
+) {
   const redisUrl = process.env.TEST_REDIS_URL;
   if (!redisUrl || !/^\/[1-9][0-9]*$/.test(new URL(redisUrl).pathname))
     throw new Error("TEST_REDIS_URL must select a dedicated nonzero Redis database");
+  if (options?.redisUrl) {
+    const proxy = new URL(options.redisUrl);
+    if (proxy.hostname !== "127.0.0.1" || proxy.pathname !== new URL(redisUrl).pathname)
+      throw new Error("Redis test proxy must be on loopback and preserve the test database");
+  }
   const db = new PrismaClient({
     adapter: new PrismaPg({
       connectionString: getTestDatabaseUrl(),
@@ -34,7 +43,7 @@ export async function createAuthFixture(storageOverride?: ObjectStore) {
   const prefix = `looply:test:${randomUUID()}:`;
   const config = loadAuthConfig(
     {
-      REDIS_URL: redisUrl,
+      REDIS_URL: options?.redisUrl ?? redisUrl,
       AUTH_JWT_SECRET: randomBytes(48).toString("base64url"),
       AUTH_OTP_PEPPER: randomBytes(48).toString("base64url"),
       AUTH_ALLOWED_ORIGINS: "http://localhost:4200",
@@ -63,10 +72,8 @@ export async function createAuthFixture(storageOverride?: ObjectStore) {
       deletedKeys.push(key);
     },
   };
-  const module = createFeatures(
-    db,
-    config,
-    {
+  const module = createFeatures(db, config, {
+    providers: {
       sms,
       email,
       google: {
@@ -83,9 +90,10 @@ export async function createAuthFixture(storageOverride?: ObjectStore) {
         },
       },
     },
-    storageOverride ?? storage,
-    prefix,
-  );
+    storage: storageOverride ?? storage,
+    namespace: prefix,
+    logger: options?.logger,
+  });
   const redis = module.redis;
   await redis.connect();
   const app = createTestApp({

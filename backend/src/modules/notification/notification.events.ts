@@ -10,7 +10,10 @@ export class NotificationEvents {
   }
 
   /** Chỉ phát sau commit; lỗi transport không đổi kết quả persistence. */
-  async changed(change: NotificationChange): Promise<void> {
-    await Promise.allSettled([...this.listeners].map((listener) => listener(change)));
+  async changed(change: NotificationChange): Promise<number> {
+    const deliveries = await Promise.allSettled(
+      [...this.listeners].map(async (listener) => listener(change)),
+    );
+    return deliveries.filter((delivery) => delivery.status === "rejected").length;
   }
 }

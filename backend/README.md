@@ -106,7 +106,9 @@ Từ root chạy `docker compose up -d postgres redis`; Redis local cổng 6380,
 - `SMS_PROVIDER`/`EMAIL_PROVIDER`: `fake` hoặc `http`. Adapter `http` gửi POST JSON `{destination, code, expiresIn}` qua HTTPS và Bearer key riêng; gateway thật phải tương thích contract này hoặc được thay bằng adapter nhà cung cấp. Fake giữ mã tạm trong process, tự loại khỏi bộ nhớ sau tối đa 5 phút; không có endpoint xem mã trong API Auth/User hoặc log. Công cụ CLI Development tách riêng được mô tả dưới đây; không phải SMS/email thật.
 - `MEDIA_PROVIDER=local`: private directory `.local-media` cho dev/test; không phục vụ trực tiếp thư mục. Production bắt buộc `s3` cùng endpoint HTTPS, bucket, region, access key và secret key trong môi trường. Backend đọc ảnh qua route có kiểm tra quyền; không công khai storage key.
 
-Production từ chối fake message providers/local storage. Redis chưa sẵn sàng thì startup thất bại; Redis mất kết nối khi đang chạy thì thao tác xác thực cần Redis trả 503, không fallback. Client Redis không lưu offline queue; cần khởi động lại backend sau khi mất kết nối Redis. Mặc định login password có shared limit 10 lần/15 phút theo username, Auth có 60 request/phút/IP, re-auth 5 lần/15 phút/session; có thể cấu hình qua `AUTH_PASSWORD_LIMIT/WINDOW_SECONDS`, `AUTH_IP_LIMIT/WINDOW_SECONDS` và `AUTH_REAUTH_LIMIT/WINDOW_SECONDS` như `.env.example`. Quota OTP tuân thủ yêu cầu đã duyệt. Không tin proxy headers; cấu hình proxy triển khai phải được duyệt riêng.
+Production từ chối fake message providers/local storage. Startup yêu cầu Redis sẵn sàng và xác minh đúng database. Sau startup, node-redis tự kết nối lại với backoff giới hạn và jitter. Trong lúc mất kết nối, thao tác cần Redis trả 503. Lệnh đang chờ kết quả bị từ chối khi kết nối đứt, và offline queue được tắt. Các API chỉ cần PostgreSQL tiếp tục áp dụng kiểm tra phiên như trước. Log `REDIS_CONNECTION_LOST` và `REDIS_CONNECTION_RESTORED` đánh dấu mỗi đợt mất kết nối và phục hồi. Shutdown hủy kết nối và dừng retry.
+
+Mặc định login password có shared limit 10 lần/15 phút theo username, Auth có 60 request/phút/IP, re-auth 5 lần/15 phút/session. Có thể cấu hình qua `AUTH_PASSWORD_LIMIT/WINDOW_SECONDS`, `AUTH_IP_LIMIT/WINDOW_SECONDS` và `AUTH_REAUTH_LIMIT/WINDOW_SECONDS` như `.env.example`. Quota OTP tuân thủ yêu cầu đã duyệt. Không tin proxy headers. Cấu hình proxy triển khai phải được duyệt riêng.
 
 Công cụ CLI xem fake OTP chỉ Development, opt-in mặc định tắt, listener loopback và key riêng: xem [hướng dẫn inspector](src/development/README.md). Không dùng API công khai hoặc log để lấy mã.
 
@@ -128,6 +130,8 @@ Contract và danh sách endpoint đầy đủ thuộc [OpenAPI](../docs/api/open
 8. Yêu cầu xóa trả 202 và thu hồi mọi phiên; Frontend xóa Access Token khỏi memory. Login trong thời gian chờ trả PENDING_DELETION, chỉ được GET `/users/me` và DELETE `/users/me/deletion`; không tự khôi phục. Người gửi lịch sử đã DELETED phải dùng public projection “Tài khoản đã xóa”, không đọc trực tiếp field User cũ.
 
 ## Worker và giới hạn vận hành
+
+Log retry của Notification và Account/Media ghi worker, loại và ID job, lần thử, thao tác, mã lỗi cố định và thời điểm retry đã lưu. Nếu lease đã bị thay thế, lượt cũ không ghi lịch retry. Log `NOTIFICATION_DELIVERY_FAILED` báo lỗi phát realtime sau commit. Notification đã lưu vẫn đọc được qua REST.
 
 Worker poll 5 giây, tối đa 10 event/lượt, claim bằng SKIP LOCKED, lease 2 phút và retry backoff tối đa 1 giờ. Request xóa giữ nguyên Listing/Media suốt 30 ngày. Sau đó chuyển DELETING không đảo ngược, dọn private media bằng thao tác storage idempotent, xóa credential/profile/Follow/Block/Notification và scrub payload kỹ thuật thuộc tài nguyên đã xóa trước DELETED. Giữ User UUID, Message/Conversation/participant/proposal và Chat Media; không quét PII trong nội dung Chat. Detached avatar/TEMP hết hạn cũng được cleanup, không xóa object trước khi pointer được gỡ.
 

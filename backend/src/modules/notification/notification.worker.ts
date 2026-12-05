@@ -5,12 +5,15 @@ import type {
   NotificationEvent,
 } from "./notification-outbox.repository";
 import { NotificationSourceService } from "./notification-source.service";
+import type { Logger } from "pino";
+import { warnJob } from "../../jobs/job-diagnostics";
 
 export class NotificationWorker {
   /** Consumer giới hạn phạm vi, không đưa nghiệp vụ Notification vào Chat/Listing. */
   constructor(
     private readonly repository: NotificationOutboxRepository,
     private readonly events: NotificationEvents,
+    private readonly logger?: Logger,
     private readonly sources = new NotificationSourceService(repository),
   ) {}
 
@@ -18,11 +21,47 @@ export class NotificationWorker {
   async runOnce(): Promise<boolean> {
     const event = await this.repository.claim();
     if (!event) return false;
+    let changes: NotificationChange[];
     try {
-      const changes = await this.process(event);
-      await Promise.all(changes.map((change) => this.events.changed(change)));
+      changes = await this.process(event);
     } catch {
-      await this.repository.fail(event);
+      const nextRetryAt = await this.repository.fail(event);
+      // Chủ lease cũ không lên lịch retry và không phát cảnh báo lỗi xử lý.
+      if (nextRetryAt) {
+        warnJob(
+          this.logger,
+          {
+            worker: "notification",
+            eventId: event.id,
+            eventType: event.eventType,
+            attempt: event.attempts,
+            operation: "process",
+            code: "NOTIFICATION_RETRY",
+            decision: "retry-scheduled",
+            nextRetryAt,
+          },
+          "Notification processing failed",
+        );
+      }
+      return true;
+    }
+    const deliveries = await Promise.all(changes.map((change) => this.events.changed(change)));
+    const failedDeliveries = deliveries.reduce((total, failures) => total + failures, 0);
+    if (failedDeliveries) {
+      warnJob(
+        this.logger,
+        {
+          worker: "notification",
+          eventId: event.id,
+          eventType: event.eventType,
+          attempt: event.attempts,
+          operation: "publish",
+          code: "NOTIFICATION_DELIVERY_FAILED",
+          decision: "durable-completion-kept",
+          failedDeliveries,
+        },
+        "Notification realtime delivery failed",
+      );
     }
     return true;
   }
