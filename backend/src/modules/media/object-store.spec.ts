@@ -14,7 +14,7 @@ import { Readable } from "node:stream";
 import { LocalObjectStore, S3ObjectStore } from "./object-store";
 
 describe("Private S3 object storage", () => {
-  it("preserves video MIME/immutability and uses HEAD plus bounded upstream byte ranges", async () => {
+  it("preserves video MIME/immutability and validates size on the upstream byte range", async () => {
     const directory = await mkdtemp(join(tmpdir(), "looply-s3-video-test-"));
     const path = join(directory, "input");
     await writeFile(path, "video");
@@ -37,18 +37,29 @@ describe("Private S3 object storage", () => {
         ContentRange: "bytes 1-2/5",
         Body: Readable.from([Buffer.from("id")]),
       }));
-      const stream = await store.readRange("listing/v1/video.mp4", 1, 2);
+      const stream = await store.readRange("listing/v1/video.mp4", 1, 2, 5);
       const parts: Buffer[] = [];
       for await (const part of stream) parts.push(Buffer.from(part));
       expect(Buffer.concat(parts).toString()).toBe("id");
       expect(send.mock.calls[2]?.[0].input).toMatchObject({ Range: "bytes=1-2" });
+      expect(send).toHaveBeenCalledTimes(3);
       send.mockImplementationOnce(async () => ({
         ContentLength: 5,
         Body: Readable.from([Buffer.from("video")]),
       }));
-      await expect(store.readRange("listing/v1/video.mp4", 1, 2)).rejects.toThrow(
+      await expect(store.readRange("listing/v1/video.mp4", 1, 2, 5)).rejects.toThrow(
         "Invalid private range response",
       );
+      const wrongSize = Readable.from([Buffer.from("id")]);
+      send.mockImplementationOnce(async () => ({
+        ContentLength: 2,
+        ContentRange: "bytes 1-2/4",
+        Body: wrongSize,
+      }));
+      await expect(store.readRange("listing/v1/video.mp4", 1, 2, 5)).rejects.toThrow(
+        "Invalid private range response",
+      );
+      expect(wrongSize.destroyed).toBe(true);
     } finally {
       send.mockRestore();
       client.destroy();

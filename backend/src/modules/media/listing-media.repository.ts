@@ -38,9 +38,29 @@ export class ListingMediaRepository {
     return tx.mediaAsset.findUnique({ where: { id } });
   }
 
+  /** Đọc metadata cần cho phần kiểm tra manifest dưới khóa Media của cả lô. */
+  manifestAssets(ids: string[], tx: DatabaseTransaction) {
+    return tx.mediaAsset.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        uploadedById: true,
+        purpose: true,
+        type: true,
+        status: true,
+        listingId: true,
+        deletedAt: true,
+      },
+    });
+  }
+
   /** Đọc toàn bộ thành viên Listing hiện tại trong khi giữ khóa Listing. */
   members(listingId: string, tx: DatabaseTransaction) {
-    return tx.mediaAsset.findMany({ where: { listingId }, orderBy: { id: "asc" } });
+    return tx.mediaAsset.findMany({
+      where: { listingId },
+      orderBy: { id: "asc" },
+      select: { id: true, uploadedById: true, isCover: true },
+    });
   }
 
   /** Giải phóng cover unique một phần trước khi chọn bản thay thế. */
@@ -57,11 +77,15 @@ export class ListingMediaRepository {
   }
 
   /** Bảo vệ mọi loại tham chiếu đã triển khai; bên ghi snapshot tương lai phải tuân thủ giao thức khóa này. */
-  async referenced(id: string, tx: DatabaseTransaction): Promise<boolean> {
-    return !!(await tx.mediaAsset.findFirst({
-      where: { id, OR: [{ currentAvatarOf: { isNot: null } }, { chatMessage: { isNot: null } }] },
+  async referencedIds(ids: string[], tx: DatabaseTransaction): Promise<Set<string>> {
+    const rows = await tx.mediaAsset.findMany({
+      where: {
+        id: { in: ids },
+        OR: [{ currentAvatarOf: { isNot: null } }, { chatMessage: { isNot: null } }],
+      },
       select: { id: true },
-    }));
+    });
+    return new Set(rows.map((asset) => asset.id));
   }
 
   /** Đọc vòng đời từ User đã khóa, không tin kiểm tra trước đó của yêu cầu. */

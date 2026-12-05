@@ -76,8 +76,8 @@ export function createFeatures(
 ) {
   const auth = createAuthModule(db, config, { providers, namespace, logger });
   const notifications = createNotificationModule(db, auth.sessions, logger);
-  const chat = createChatModule(db, auth.sessions, storage, (userId, conversationId) =>
-    notifications.presence.isViewing(userId, conversationId),
+  const chat = createChatModule(db, auth.sessions, storage, (userId, conversationId, tx) =>
+    notifications.presence.isViewing(userId, conversationId, tx),
   );
   const repository = new UserRepository(db);
   const users = new UserService(repository, auth.sessions);

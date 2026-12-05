@@ -241,7 +241,7 @@ export class ListingMediaService {
       media.deletedAt ||
       !media.expiresAt ||
       media.expiresAt <= now ||
-      (await this.repository.referenced(media.id, tx))
+      (await this.repository.referencedIds([media.id], tx)).has(media.id)
     )
       throw new AppError(409, "MEDIA_NOT_AVAILABLE", "Upload is no longer available.");
     await this.requireReady(media.storageKey, media.sizeBytes);
@@ -270,7 +270,7 @@ export class ListingMediaService {
     if (
       media.status === "ATTACHED" ||
       media.listingId ||
-      (await this.repository.referenced(id, tx))
+      (await this.repository.referencedIds([media.id], tx)).has(media.id)
     )
       throw new AppError(409, "MEDIA_ALREADY_ATTACHED", "Media is already attached.");
     await this.repository.cancel(id, userId, tx);

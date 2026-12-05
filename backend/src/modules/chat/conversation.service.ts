@@ -62,6 +62,17 @@ export class ConversationService {
     );
   }
 
+  /** Giữ kiểm tra quyền như khi mở chi tiết nhưng không dựng DTO hoặc đếm unread. */
+  requireParticipant(principal: Principal, id: string): Promise<void> {
+    return this.access.withConversation(principal, id, async () => {});
+  }
+
+  /** Chỉ cho gateway tìm tab tiềm năng; quyền được kiểm tra lại trước khi phát. */
+  async participantIds(id: string): Promise<string[]> {
+    const scope = await this.access.repository.conversationScope(id);
+    return scope?.participants.map((participant) => participant.userId) ?? [];
+  }
+
   /** Inbox có filter phục vụ nhóm Listing→người liên hệ và nhóm DIRECT riêng. */
   async inbox(principal: Principal, query: z.infer<typeof inboxQuery>) {
     const repository = this.access.repository;
@@ -82,8 +93,9 @@ export class ConversationService {
         tx,
       );
       const page = rows.slice(0, query.limit);
+      const unread = await repository.unreadCounts(page, principal.userId, tx);
       return {
-        data: await Promise.all(page.map((row) => this.dto(row, principal.userId, tx))),
+        data: page.map((row) => conversationDto(row, principal.userId, unread.get(row.id) ?? 0)),
         pagination: {
           nextCursor:
             rows.length > query.limit && page.length
@@ -108,11 +120,7 @@ export class ConversationService {
 
   /** Tính số chưa đọc từ cursor thực thay vì counter dễ mất đồng bộ khi hide/restore. */
   private async dto(row: ConversationRow, userId: string, tx: DatabaseTransaction) {
-    const participant = row.participants.find((p) => p.userId === userId);
-    return conversationDto(
-      row,
-      userId,
-      await this.access.repository.unread(row.id, userId, participant?.lastReadMessage ?? null, tx),
-    );
+    const unread = await this.access.repository.unreadCounts([row], userId, tx);
+    return conversationDto(row, userId, unread.get(row.id) ?? 0);
   }
 }

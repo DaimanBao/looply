@@ -16,8 +16,11 @@ export class NotificationState {
   private readonly realtime = inject(ChatRealtime);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
   private identity = -1;
   private revision = 0;
+  private refreshRequest?: Promise<void>;
+  private refreshPending = false;
   private toastTimer?: ReturnType<typeof setTimeout>;
   private asOf = '';
   readonly items = signal<NotificationItem[]>([]);
@@ -55,7 +58,7 @@ export class NotificationState {
       if (this.document.visibilityState === 'visible' && this.session.active()) void this.refresh();
     };
     this.document.addEventListener('visibilitychange', visible);
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       this.document.removeEventListener('visibilitychange', visible);
       clearTimeout(this.toastTimer);
     });
@@ -65,6 +68,8 @@ export class NotificationState {
   private reset(identity: number): void {
     this.identity = identity;
     this.revision++;
+    this.refreshRequest = undefined;
+    this.refreshPending = false;
     this.items.set([]);
     this.count.set(0);
     this.nextCursor.set(null);
@@ -79,31 +84,59 @@ export class NotificationState {
   /** Chặn response của tài khoản cũ ngay cả trước khi effect reset chạy. */
   private current(identity: number, revision?: number): boolean {
     return (
+      !this.destroyRef.destroyed &&
       this.session.active() &&
       this.session.identityVersion() === identity &&
       (revision === undefined || revision === this.revision)
     );
   }
 
-  /** Invalidation reset cursor vì tập dữ liệu read/delete/new có thể thay đổi giữa requests. */
-  async refresh(): Promise<void> {
-    if (!this.session.active()) return;
+  /** Một lượt đang chạy, thêm một lượt nếu dữ liệu có thể đã đổi trong lúc chờ. */
+  refresh(): Promise<void> {
+    if (!this.session.active()) return Promise.resolve();
     const identity = this.session.identityVersion();
-    const revision = ++this.revision;
+    if (this.identity !== identity) this.reset(identity);
+    if (this.refreshRequest) {
+      this.refreshPending = true;
+      return this.refreshRequest;
+    }
+    this.refreshRequest = this.drainRefreshes(identity);
+    return this.refreshRequest;
+  }
+
+  /** Xử lý cờ pending theo phiên hiện tại, không chặn phiên mới bởi request của phiên cũ. */
+  private async drainRefreshes(identity: number): Promise<void> {
     this.loading.set(true);
+    try {
+      do {
+        this.refreshPending = false;
+        await this.loadFirstPage(identity);
+      } while (this.current(identity) && this.refreshPending);
+    } finally {
+      if (this.current(identity)) {
+        this.refreshRequest = undefined;
+        this.loading.set(false);
+      }
+    }
+  }
+
+  /** Invalidation hủy ghép trang cũ. Chờ cả hai response kết thúc trước khi mở lượt tiếp. */
+  private async loadFirstPage(identity: number): Promise<void> {
+    const revision = ++this.revision;
     this.loadingMore.set(false);
     try {
-      const [page, count] = await Promise.all([this.api.list(), this.api.count()]);
+      const [list, unread] = await Promise.allSettled([this.api.list(), this.api.count()]);
       if (!this.current(identity, revision)) return;
+      if (list.status === 'rejected') throw list.reason;
+      if (unread.status === 'rejected') throw unread.reason;
+      const page = list.value;
       this.items.set(page.data);
       this.nextCursor.set(page.pagination.nextCursor);
       this.asOf = page.asOf;
-      this.count.set(count);
+      this.count.set(unread.value);
       this.error.set('');
     } catch (error) {
       if (this.current(identity, revision)) this.error.set(apiError(error));
-    } finally {
-      if (this.current(identity, revision)) this.loading.set(false);
     }
   }
 

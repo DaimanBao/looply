@@ -43,6 +43,7 @@ describe('NotificationState', () => {
   let identity: number;
   let token: ReturnType<typeof signal<string | null>>;
   let active: ReturnType<typeof signal<boolean>>;
+  let reconnect: ReturnType<typeof signal<number>>;
   let changes: Subject<string | null>;
   let api: {
     list: ReturnType<typeof vi.fn>;
@@ -58,6 +59,7 @@ describe('NotificationState', () => {
     identity = 1;
     token = signal<string | null>('one');
     active = signal(true);
+    reconnect = signal(0);
     changes = new Subject();
     api = {
       list: vi.fn().mockResolvedValue(page),
@@ -73,7 +75,7 @@ describe('NotificationState', () => {
         { provide: SessionService, useValue: { token, active, identityVersion: () => identity } },
         {
           provide: ChatRealtime,
-          useValue: { notificationRevision: signal(0), notifications: changes.asObservable() },
+          useValue: { notificationRevision: reconnect, notifications: changes.asObservable() },
         },
         { provide: NotificationApi, useValue: api },
         { provide: Router, useValue: { navigate } },
@@ -83,6 +85,22 @@ describe('NotificationState', () => {
     TestBed.tick();
     await state.refresh();
     vi.clearAllMocks();
+  });
+
+  it('coalesces a burst and reconnect during an in-flight sync, then reads the latest count', async () => {
+    const first = deferred<NotificationPage>();
+    api.list.mockReturnValueOnce(first.promise);
+    const pending = state.refresh();
+    for (let index = 0; index < 8; index++) changes.next(id);
+    reconnect.update((value) => value + 1);
+    TestBed.tick();
+    expect([api.list.mock.calls.length, api.count.mock.calls.length]).toEqual([1, 1]);
+    api.count.mockResolvedValue(2);
+    first.resolve(page);
+    await pending;
+    expect([api.list.mock.calls.length, api.count.mock.calls.length]).toEqual([2, 2]);
+    expect(state.count()).toBe(2);
+    expect(state.loading()).toBe(false);
   });
 
   it('rejects old account responses and clears private state on logout', async () => {
@@ -99,12 +117,65 @@ describe('NotificationState', () => {
     await pending;
     expect(state.items()).toEqual([]);
     expect(state.count()).toBe(0);
+    const beforeLogout = deferred<NotificationPage>();
+    api.list.mockReturnValueOnce(beforeLogout.promise);
+    const leaving = state.refresh();
+    changes.next(id);
+    const requests = api.list.mock.calls.length;
     token.set(null);
     active.set(false);
     identity++;
     TestBed.tick();
+    beforeLogout.resolve(page);
+    await leaving;
     expect(state.items()).toEqual([]);
+    expect(state.count()).toBe(0);
     expect(state.toast()).toBeNull();
+    expect(api.list).toHaveBeenCalledTimes(requests);
+  });
+
+  it('waits for the other response after a failure before retrying on invalidation', async () => {
+    const count = deferred<number>();
+    api.count.mockReturnValueOnce(count.promise).mockResolvedValue(3);
+    api.list.mockRejectedValueOnce(new Error('Unavailable'));
+    const pending = state.refresh();
+    await Promise.resolve();
+    changes.next(null);
+    expect(api.count).toHaveBeenCalledTimes(1);
+    expect(state.loading()).toBe(true);
+    count.resolve(9);
+    await pending;
+    expect(api.count).toHaveBeenCalledTimes(2);
+    expect(state.error()).toBe('');
+    expect(state.count()).toBe(3);
+  });
+
+  it('discards a pre-mutation snapshot and commits a fresh count and boundary after mark-all', async () => {
+    const stale = deferred<NotificationPage>();
+    const updated = deferred<NotificationPage>();
+    const followUp = deferred<void>();
+    api.list.mockReturnValueOnce(stale.promise).mockImplementationOnce(() => {
+      followUp.resolve();
+      return updated.promise;
+    });
+    api.count.mockResolvedValueOnce(8).mockResolvedValue(0);
+    const pending = state.refresh();
+    const marked = state.readAll();
+    await Promise.resolve();
+    changes.next(null);
+    stale.resolve({ ...page, data: [] });
+    await followUp.promise;
+    expect(state.items()).toEqual([item]);
+    expect(state.count()).toBe(1);
+    const asOf = '2026-11-20T00:00:01Z';
+    updated.resolve({ ...page, asOf, data: [{ ...item, isRead: true }] });
+    await Promise.all([pending, marked]);
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(api.readAll).toHaveBeenCalledWith(page.asOf);
+    expect(state.items()).toEqual([{ ...item, isRead: true }]);
+    expect(state.count()).toBe(0);
+    await state.readAll();
+    expect(api.readAll).toHaveBeenLastCalledWith(asOf);
   });
 
   it('drops older pagination after an invalidation refresh and deduplicates repeated rows', async () => {

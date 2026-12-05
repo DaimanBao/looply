@@ -20,7 +20,7 @@ export interface ObjectStore {
   listManaged?(prefixes?: readonly string[]): AsyncGenerator<StoredMediaObject>;
   putFile?(key: string, path: string, mimeType: string, size: number): Promise<void>;
   size?(key: string): Promise<number>;
-  readRange?(key: string, start: number, end: number): Promise<Readable>;
+  readRange?(key: string, start: number, end: number, expectedSize: number): Promise<Readable>;
 }
 export class LocalObjectStore implements ObjectStore {
   private readonly root: string;
@@ -92,12 +92,18 @@ export class LocalObjectStore implements ObjectStore {
     return (await stat(await this.checkedPath(key))).size;
   }
 
-  /** Mở file descriptor có phân quyền và giới hạn; tiếp tục đọc sau khi transaction commit. */
-  async readRange(key: string, start: number, end: number): Promise<Readable> {
+  /** Xác minh kích thước trên chính file descriptor sẽ dùng để phát video. */
+  async readRange(
+    key: string,
+    start: number,
+    end: number,
+    expectedSize: number,
+  ): Promise<Readable> {
     const handle = await open(await this.checkedPath(key), "r");
     try {
       const info = await handle.stat();
-      if (!info.isFile() || end >= info.size) throw new Error("Invalid stored size");
+      if (!info.isFile() || info.size !== expectedSize || end >= info.size)
+        throw new Error("Invalid stored size");
       return handle.createReadStream({ start, end, autoClose: true });
     } catch (error) {
       await handle.close();
@@ -191,8 +197,13 @@ export class S3ObjectStore implements ObjectStore {
     return object.ContentLength;
   }
 
-  /** Chỉ yêu cầu khoảng byte được cấp quyền và giới hạn vòng đời response upstream. */
-  async readRange(key: string, start: number, end: number): Promise<Readable> {
+  /** Kiểm tra cả khoảng byte và tổng kích thước từ cùng phản hồi GET của provider. */
+  async readRange(
+    key: string,
+    start: number,
+    end: number,
+    expectedSize: number,
+  ): Promise<Readable> {
     const object = await this.client.send(
       new GetObjectCommand({ Bucket: this.bucket, Key: key, Range: `bytes=${start}-${end}` }),
       { abortSignal: AbortSignal.timeout(30000) },
@@ -200,7 +211,7 @@ export class S3ObjectStore implements ObjectStore {
     if (!(object.Body instanceof Readable)) throw new Error("Missing private stream");
     if (
       object.ContentLength !== end - start + 1 ||
-      !object.ContentRange?.startsWith(`bytes ${start}-${end}/`)
+      object.ContentRange !== `bytes ${start}-${end}/${expectedSize}`
     ) {
       object.Body.destroy();
       throw new Error("Invalid private range response");

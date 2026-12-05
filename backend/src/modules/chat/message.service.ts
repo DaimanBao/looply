@@ -1,6 +1,7 @@
 import type { Principal } from "../auth";
 import type { ChatMediaService } from "../media";
 import { AppError } from "../../shared/errors/app-error";
+import type { DatabaseTransaction } from "../../shared/database/prisma";
 import type { ChatAccess } from "./chat-access";
 import type { ChatEvents } from "./chat-events";
 import type { ChatRetention } from "./chat-retention.service";
@@ -18,6 +19,7 @@ export class MessageService {
     private readonly isViewing: (
       userId: string,
       conversationId: string,
+      tx: DatabaseTransaction,
     ) => boolean | Promise<boolean> = () => false,
   ) {}
 
@@ -65,7 +67,8 @@ export class MessageService {
           messageId: message.id,
           senderId: principal.userId,
           recipientId,
-          suppressNotification: await this.isViewing(recipientId, id),
+          // Kiểm tra presence trên chính kết nối đang giữ khóa User, không chờ thêm slot pool.
+          suppressNotification: await this.isViewing(recipientId, id, tx),
         },
         tx,
       );

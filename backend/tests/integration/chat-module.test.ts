@@ -363,6 +363,49 @@ describe("Chat PostgreSQL/HTTP integration", () => {
     ).toHaveLength(1);
   });
 
+  it("counts unread across a page using each conversation's read boundary and sender", async () => {
+    const withCursor = await direct();
+    const unread = await fixture.chat.conversations.create(owner.principal, {
+      type: "DIRECT",
+      userId: stranger.principal.userId,
+    });
+    const empty = await fixture.chat.conversations.create(contact.principal, {
+      type: "LISTING",
+      listingId: (await listing()).id,
+    });
+    const at = new Date();
+    const tieIds = Array.from({ length: 3 }, () => randomUUID()).sort();
+    await fixture.db.message.createMany({
+      data: [
+        { id: tieIds[0], conversationId: withCursor.id, senderId: contact.principal.userId },
+        { id: tieIds[1], conversationId: withCursor.id, senderId: contact.principal.userId },
+        { id: tieIds[2], conversationId: withCursor.id, senderId: owner.principal.userId },
+        { id: randomUUID(), conversationId: unread.id, senderId: stranger.principal.userId },
+        { id: randomUUID(), conversationId: unread.id, senderId: stranger.principal.userId },
+      ].map((row) => ({
+        ...row,
+        requestId: randomUUID(),
+        type: "TEXT",
+        content: "Unread fixture",
+        payloadHash: "fixture",
+        createdAt: at,
+      })),
+    });
+    await fixture.chat.messages.receipt(owner.principal, withCursor.id, tieIds[0], true);
+    const page = await fixture.chat.conversations.inbox(owner.principal, { limit: 30 });
+    expect(Object.fromEntries(page.data.map(({ id, unreadCount }) => [id, unreadCount]))).toEqual({
+      [withCursor.id]: 1,
+      [unread.id]: 2,
+      [empty.id]: 0,
+    });
+    const first = await fixture.chat.conversations.inbox(owner.principal, { limit: 2 });
+    const second = await fixture.chat.conversations.inbox(owner.principal, {
+      limit: 2,
+      after: z.string().parse(first.pagination.nextCursor),
+    });
+    expect([...first.data, ...second.data]).toEqual(page.data);
+  });
+
   it("blocks new messages and uploads but preserves historical reads", async () => {
     const row = await direct();
     await fixture.chat.messages.send(contact.principal, row.id, {
