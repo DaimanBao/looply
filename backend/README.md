@@ -12,16 +12,17 @@ khóa presentation có TTL bằng thời hạn phiên Auth. Không tạo Notific
 [kiểm chứng và lệnh test](../docs/database/INTEGRATION_TESTS.md#reminder-module--20112026).
 
 
-Các lệnh dưới đây chạy từ `backend/`. Tạo `.env` cục bộ từ `.env.example`, tự điền cấu hình phù hợp; không commit hoặc in credentials. Tách biệt Development/Testing theo [`docs/database/README.md`](../docs/database/README.md). Server **không tự migrate hoặc seed** khi khởi động.
+Các lệnh dưới đây chạy từ `backend/` sau khi chuẩn bị [PostgreSQL và Redis local](../docs/database/README.md#khởi-tạo-development-local). Tạo `.env` cục bộ từ `.env.example` và điền cấu hình phù hợp. Xác minh `DATABASE_URL` kết nối đến `looply_dev` local trước khi chạy migration hoặc seed; database test có [quy trình riêng](../docs/testing/LOCAL_TEST_GUIDE.md#24-xác-minh-đích-thật-và-áp-dụng-migration-cho-test). Server không tự migrate hoặc seed khi khởi động.
 
 ```powershell
 npm ci
-npm exec -- prisma generate --config prisma7.config.ts
+npm run prisma:generate
+npm exec -- prisma migrate deploy --config prisma7.config.ts
 npm run seed:provinces
 npm run dev
 ```
 
-Production build sử dụng `npm run build`, rồi `npm start`. `prisma:generate` được giữ nguyên để tương thích; khi cần config CLI, dùng lệnh generate có `--config prisma7.config.ts` như trên.
+Production build sử dụng `npm run build`, rồi `npm start` với cấu hình production đã được chuẩn bị. Muốn demo upload video, chạy [provision FFmpeg/FFprobe](#provision-ffprobeffmpeg) trước khi chạy Backend.
 
 | Biến | Mặc định / quy tắc |
 | --- | --- |
@@ -143,7 +144,7 @@ Migration `0005_listing_media_preparation` cho phép LISTING DELETING không có
 
 ### Listing CRUD và ảnh — Phase 2
 
-Contract nguồn tại [OpenAPI](../docs/api/openapi.json): POST `/api/listings`; GET/PATCH/DELETE `/api/listings/{listingId}`; PATCH `/api/listings/{listingId}/visibility`; GET `/api/users/me/listings`; POST `/api/media/listing-uploads`; DELETE `/api/media/listing-uploads/{mediaId}`; GET `/api/listings/{listingId}/media/{mediaId}`. Search/Feed/Follow và public User Listings được bổ sung ở phase 3 bên dưới. Upload raw `application/octet-stream`; ảnh thực JPEG/PNG/WebP tối đa 10 MiB, không GIF/animation, decode tối đa 40 triệu pixel. Cấu hình `listing-image.ts` tạo WebP quality 85, detail tối đa 1600 và thumbnail 400 pixels mỗi chiều, giữ tỷ lệ, không phóng lớn, bỏ metadata. Mỗi rendition có processing timeout 15 giây. Video upload/delivery trả 503 `MEDIA_VIDEO_UNAVAILABLE`; chưa probe/transcode hoặc hỗ trợ Range video.
+Contract nguồn tại [OpenAPI](../docs/api/openapi.json): POST `/api/listings`; GET/PATCH/DELETE `/api/listings/{listingId}`; PATCH `/api/listings/{listingId}/visibility`; GET `/api/users/me/listings`; POST `/api/media/listing-uploads`; DELETE `/api/media/listing-uploads/{mediaId}`; GET `/api/listings/{listingId}/media/{mediaId}`. Search/Feed/Follow và public User Listings được bổ sung ở phase 3 bên dưới. Upload raw `application/octet-stream`; ảnh thực JPEG/PNG/WebP tối đa 10 MiB, không GIF/animation, decode tối đa 40 triệu pixel. Cấu hình `listing-image.ts` tạo WebP quality 85, detail tối đa 1600 và thumbnail 400 pixels mỗi chiều, giữ tỷ lệ, không phóng lớn, bỏ metadata. Mỗi rendition có processing timeout 15 giây. Xem [Video Backend](#video-backend--phase-4) về probe/decode, HTTP Range và điều kiện trả 503.
 
 Client upload trước, sau 201 dùng ID TEMP trong manifest, TTL 15 phút; không gửi storage key. Create và PATCH media là transaction nguyên tử. PATCH không có media giữ nguyên; có media thay toàn bộ membership/order, `videoId:null` bỏ video, cover giữ ảnh cũ nếu còn hoặc fallback ảnh đầu. Ảnh bị gỡ chuyển DELETING và queue cleanup cùng transaction; không xóa file trước commit. Video metadata ATTACHED hợp lệ có sẵn có thể giữ/bỏ, không coi fixture metadata là bằng chứng upload/playback video thật.
 
@@ -203,15 +204,15 @@ Script tải build BtbN được trang download FFmpeg dẫn chiếu. Phiên b�
 
 Output mặc định `.video-tools/` (Git ignore), file `.video-tools/video.env` chứa đường dẫn tuyệt đối của máy đang setup. Có thể truyền thư mục đích làm argument; không commit file env hoặc binary. Bộ build giữ license/source metadata đi kèm; khi đóng gói image, giữ các thông tin phân phối của build. Linux runtime cần môi trường tương thích binary (glibc, không dùng Alpine/musl trực tiếp). Setup CI dùng cùng script và ghi đường dẫn qua `GITHUB_ENV`.
 
-Từ `backend/`, chạy bằng cấu hình local và binary đã provision:
+Từ `backend/`, các lệnh sau tự nạp `../.video-tools/video.env` nếu có. Biến đã export được ưu tiên, sau đó đến file provision và các mặc định local. Nếu đổi đường dẫn workspace, chạy lại setup để tạo đúng đường dẫn executable.
 
 ```text
-node --env-file=.env --env-file=../.video-tools/video.env --import=tsx --watch src/server.ts
-node --env-file=.env --env-file=../.video-tools/video.env node_modules/vitest/vitest.mjs run src/modules/media
-node --env-file=.env --env-file=../.video-tools/video.env node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts listing-video.test.ts
+npm run dev
+npm test -- src/modules/media
+npm run test:integration -- listing-video.test.ts
 ```
 
-Gọi trực tiếp entrypoint để env file được áp dụng; [Node.js 24 CLI](https://nodejs.org/download/release/v24.20.0/docs/api/cli.html#--run) không truyền biến từ `--env-file` vào command của `--run`. Với `npm run`, cần export các biến vào môi trường shell trước.
+Nếu dùng thư mục đích khác, có thể nạp file tương ứng khi chạy trực tiếp Node bằng `--env-file`, hoặc export đủ ba biến từ file đó trước khi gọi `npm`. Backend kiểm tra version lúc xử lý video. Cần chạy test với video thật nếu vừa thay binary.
 
 Integration chỉ được dùng `TEST_DATABASE_URL` trỏ tới `looply_test` và Redis test nonzero đã xác minh; `.env` phải cấu hình hai giá trị này riêng. Helper kiểm tra database thực trước ghi và chỉ dọn graph/namespace do test tạo. Không chạy migration hoặc test trên `looply_dev`/production.
 
@@ -267,8 +268,8 @@ trước ghi. Chuẩn bị theo [hướng dẫn test local](../docs/testing/LOCA
 
 ```powershell
 # Tại backend/, sau khi chuẩn bị PostgreSQL/Redis test.
-node --env-file=.env --env-file=../.video-tools/video.env node_modules/vitest/vitest.mjs run src/modules/notification/notification.spec.ts src/shared/http/openapi.spec.ts src/runtime/server-runtime.spec.ts
-node --env-file=.env --env-file=../.video-tools/video.env node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts tests/integration/notification-module.test.ts tests/integration/listing-crud.test.ts tests/integration/chat-realtime.test.ts
+npm test -- src/modules/notification/notification.spec.ts src/shared/http/openapi.spec.ts src/runtime/server-runtime.spec.ts
+npm run test:integration -- tests/integration/notification-module.test.ts tests/integration/listing-crud.test.ts tests/integration/chat-realtime.test.ts
 ```
 
 Chạy từng lệnh integration/browser tuần tự khi cùng dùng một database test; consumer claim outbox

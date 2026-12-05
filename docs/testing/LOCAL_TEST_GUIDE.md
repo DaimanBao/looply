@@ -1,6 +1,6 @@
 # Hướng dẫn chạy test local Looply
 
-Hướng dẫn thực hành trên Windows PowerShell, từ repository `E:\DO-AN\looply`. Không cần chỉnh sửa source code để chạy các lệnh này.
+Hướng dẫn thực hành trên Windows PowerShell. Thay `<checkout>` trong các lệnh bằng đường dẫn repository Looply.
 
 ## 1. Phân biệt môi trường và loại test
 
@@ -20,14 +20,14 @@ Hai database local có thể nằm trên cùng PostgreSQL server nhưng dữ li�
 | Frontend: `npm test -- --watch=false` | Angular unit/component test | Dependencies Frontend; không cần bật Backend cho các test dùng mock HTTP |
 | Chrome E2E | Luồng UI với Backend và hạ tầng thật tại local | PostgreSQL/Redis test, Chrome, dependencies của cả hai phía |
 
-Script test không tự bật Docker, tạo database hoặc áp dụng migration. Hướng dẫn bên dưới dùng entrypoint Vitest trực tiếp khi cần nạp cả `.env` và `video.env`.
+Các lệnh test dùng dịch vụ và schema đã chuẩn bị. Backend tự nạp cấu hình local cần thiết và `.video-tools/video.env` nếu có.
 
 ## 2. Chuẩn bị lần đầu hoặc khi đổi máy
 
 ### 2.1. Kiểm tra công cụ và dependencies
 
 ```powershell
-cd E:\DO-AN\looply
+cd <checkout>
 node --version
 npm --version
 docker --version
@@ -38,10 +38,10 @@ Dùng phiên bản đã chốt trong [Tech Stack](../TECH_STACK.md), gồm Node.
 Nếu chưa có `node_modules`, hoặc lockfile vừa thay đổi, cài đúng dependencies đã khóa:
 
 ```powershell
-cd E:\DO-AN\looply\backend
+cd <checkout>/backend
 npm ci
 
-cd E:\DO-AN\looply\frontend
+cd <checkout>/frontend
 npm ci
 ```
 
@@ -50,7 +50,7 @@ Không cần chạy `npm ci` trước mỗi lần test. Nếu lệnh thất bạ
 ### 2.2. Bật PostgreSQL và Redis
 
 ```powershell
-cd E:\DO-AN\looply
+cd <checkout>
 docker compose up -d postgres redis
 docker compose ps
 ```
@@ -76,7 +76,7 @@ Không chia sẻ nội dung `.env`, URL có mật khẩu hoặc token khi gửi 
 Chạy nguyên khối dưới đây tại `backend`. Script đọc `.env`, kiểm tra URL và `SELECT current_database()` trước khi gọi Prisma. `DATABASE_URL` chỉ được đổi trong tiến trình Prisma con, không sửa file `.env` hoặc môi trường PowerShell.
 
 ```powershell
-cd E:\DO-AN\looply\backend
+cd <checkout>/backend
 
 @'
 const { Client } = require('pg');
@@ -125,7 +125,7 @@ Chỉ tiếp tục khi lệnh thành công. `migrate deploy` áp dụng migratio
 ### 2.5. Generate Prisma Client
 
 ```powershell
-cd E:\DO-AN\looply\backend
+cd <checkout>/backend
 npx prisma generate --config prisma7.config.ts
 ```
 
@@ -134,7 +134,7 @@ Chạy lại khi Prisma schema thay đổi hoặc sau khi cài dependencies nế
 ### 2.6. Chuẩn bị FFmpeg/FFprobe
 
 ```powershell
-cd E:\DO-AN\looply
+cd <checkout>
 node scripts/setup-video-tools.mjs
 Test-Path .video-tools/video.env
 ```
@@ -143,18 +143,18 @@ Kết quả kiểm tra file phải là `True`. Script provision công cụ theo 
 
 ## 3. Chạy test Backend
 
-Các lệnh trong mục này chạy tại `E:\DO-AN\looply\backend`. Không cần chạy sẵn `npm run dev` hoặc Frontend.
+Các lệnh trong mục này chạy tại `backend/` và tự khởi tạo ứng dụng cần kiểm thử.
 
 ### Unit test
 
 ```powershell
-node --env-file=.env --env-file=../.video-tools/video.env node_modules/vitest/vitest.mjs run
+npm test
 ```
 
-Lệnh này chạy cùng nhóm test với `npm test`, đồng thời nạp rõ cấu hình công cụ video. Chỉ kiểm tra Chat policy khi sửa logic Chat:
+Có thể chỉ chạy Chat policy khi sửa logic Chat:
 
 ```powershell
-node --env-file=.env node_modules/vitest/vitest.mjs run src/modules/chat/chat-policy.spec.ts
+npm test -- src/modules/chat/chat-policy.spec.ts
 ```
 
 ### API test
@@ -168,23 +168,23 @@ npm run test:api
 Chỉ chạy Chat khi cần kiểm chứng Chat:
 
 ```powershell
-node --env-file=.env --env-file=../.video-tools/video.env node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts chat-module.test.ts chat-realtime.test.ts
+npm run test:integration -- chat-module.test.ts chat-realtime.test.ts
 ```
 
 Khi cần chạy toàn bộ integration suite:
 
 ```powershell
-node --env-file=.env --env-file=../.video-tools/video.env node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
+npm run test:integration
 ```
 
-Lệnh cuối tương đương nhóm của `npm run test:integration`, nhưng nạp thêm hai env file. Không mặc định chạy toàn bộ suite sau mọi thay đổi nhỏ; chọn file hoặc module bị ảnh hưởng theo [Testing workflow](../workflows/TESTING.md).
+Chọn phạm vi kiểm thử phù hợp theo [Testing workflow](../workflows/TESTING.md).
 
 Test tạo dữ liệu qua fixture, rollback hoặc cleanup dữ liệu của mình. Không cần dùng tài khoản thật hoặc seed dữ liệu development để giúp test PASS. Không dùng `FLUSHDB`, `migrate reset`, drop hoặc truncate database để chữa lỗi hàng loạt.
 
 ## 4. Chạy test Frontend
 
 ```powershell
-cd E:\DO-AN\looply\frontend
+cd <checkout>/frontend
 npm test -- --watch=false
 ```
 
@@ -201,37 +201,33 @@ npm test -- --watch=false --include="src/app/features/chat/**/*.spec.ts"
 Chạy khi thay đổi source hoặc cần kiểm chứng trước bàn giao; đây là các kiểm tra bổ sung, không thay thế test hành vi.
 
 ```powershell
-cd E:\DO-AN\looply\backend
+cd <checkout>/backend
 npm run typecheck
 npm exec -- tsc --project tests/tsconfig.json
 npm run build
 
-cd E:\DO-AN\looply\frontend
-npx ngc -p tsconfig.app.json
+cd <checkout>/frontend
+npm exec -- ngc --project tsconfig.app.json --noEmit
 npx tsc --noEmit -p tsconfig.spec.json
 npm run build
 ```
 
 Chạy từng lệnh và kiểm tra kết quả trước khi chuyển bước. Chỉ thay đổi Markdown thì kiểm tra nội dung, liên kết và `git diff --check`, không cần build hoặc chạy test ứng dụng.
 
-## 6. Chrome E2E — tùy phạm vi cần kiểm chứng
+## 6. Chrome E2E
 
-Đây là kiểm tra UI với PostgreSQL/Redis test thật, không phải unit test. Xem điều kiện và giới hạn tại [Frontend README](../../frontend/README.md) và [kết quả kiểm chứng](../database/INTEGRATION_TESTS.md).
+Chuẩn bị dependencies cho hai package, migration trên `looply_test`, Redis test nonzero và video tools theo mục 2. Cần Chrome. Windows dùng đường dẫn cài đặt Chrome mặc định, Linux và các vị trí khác đặt `CHROMIUM_PATH` trỏ đúng executable. Các cổng mặc định 3000, 3101, 4200, 9229, 9230 và 9231 cần trống cho bộ đầy đủ.
 
-Chuẩn bị dependencies hai phía, migration test và công cụ video theo mục 2, đồng thời cài Chrome. Dừng các tiến trình local đang chiếm cổng `3000`, `4200`, `9230`; chế độ Chat còn cần `9231`. Harness tự khởi động Backend/Frontend và trình duyệt test, không dùng Backend dev đang mở.
-
-Từ thư mục gốc, chạy luồng Listing hoặc Chat theo phần cần kiểm tra:
+Tại `frontend/`:
 
 ```powershell
-cd E:\DO-AN\looply
-node --require ./backend/node_modules/tsx/dist/cjs/index.cjs frontend/e2e/listing.cjs
+npm run test:e2e -- --smoke
+npm run test:e2e
 ```
 
-```powershell
-node --require ./backend/node_modules/tsx/dist/cjs/index.cjs frontend/e2e/listing.cjs --chat
-```
+Lệnh đầu chạy bộ smoke dùng trong CI. Lệnh thứ hai chạy đầy đủ Discovery, Management, Follow, Chat, Notification, Reminder và Auth/User. Chạy tuần tự vì các fixture chia sẻ outbox và cổng. Harness tự chờ API qua dev proxy và Chrome DevTools. Có thể truyền cấu hình test bằng biến môi trường hoặc dùng `backend/.env` local. Công cụ video dùng `.video-tools/video.env` tự động.
 
-Artifacts của harness ở `frontend/tmp/listing-e2e/`. Fixture dùng provider SMS/email giả tại ranh giới; kết quả không xác nhận provider production, live S3 hoặc các trình duyệt khác.
+Report và ảnh tại `frontend/tmp/listing-e2e/` và `frontend/tmp/e2e/` (Git ignore). Smoke dùng fake SMS/email và local storage. Bộ Auth/User đầy đủ dùng kiểm tra mật khẩu HIBP với dữ liệu tổng hợp và cần kết nối mạng. [Chi tiết Frontend](../../frontend/README.md#kiểm-thử) · [CI](../workflows/CI.md).
 
 ## 7. Khi test fail hàng loạt
 
@@ -245,7 +241,7 @@ Artifacts của harness ở `frontend/tmp/listing-e2e/`. Fixture dùng provider 
 | Authentication failed hoặc database does not exist | Tài khoản/quyền kết nối và sự tồn tại của `looply_test` |
 | `P2021`, `P2022`, table/column does not exist | Migration của chính database test và Prisma Client sau generate |
 | `TEST_REDIS_URL must select a dedicated nonzero Redis database` | Cấu hình Redis test riêng, ví dụ `/15`, không phải `/0` |
-| `video.env: not found` | Chạy setup video tools từ root; từ `backend` đường dẫn là `../.video-tools/video.env` |
+| Thiếu `.video-tools/video.env` khi cần test video | Chạy setup video tools từ root; từ `backend` đường dẫn là `../.video-tools/video.env` |
 | `MEDIA_VIDEO_UNAVAILABLE`, lỗi probe/FFmpeg | Công cụ đã provision, env đã nạp và đường dẫn binary còn hợp lệ |
 | Module/generated client not found | Dependencies đúng lockfile và bước Prisma generate |
 | Assertion sai dữ liệu hoặc HTTP status sau khi setup đã thành công | Xem test cụ thể và log đã che thông tin nhạy cảm; có thể là regression thực tế |

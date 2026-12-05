@@ -91,12 +91,12 @@ npm test -- --watch=false --include="src/app/features/listing/**/*.spec.ts" --in
 Chrome integration harness chạy từ root (cần binary đã provision theo [Backend README](../backend/README.md#provision-ffprobeffmpeg)):
 
 ```powershell
-node --env-file=.video-tools/video.env --require ./backend/node_modules/tsx/dist/cjs/index.cjs frontend/e2e/listing.cjs
+node --require ./backend/node_modules/tsx/dist/cjs/index.cjs frontend/e2e/listing.cjs
 ```
 
 Harness tái sử dụng Backend fixture với PostgreSQL `looply_test` đã có schema và Redis test nonzero; xác minh database thực trước ghi, tạo owner/Province và 14 Listing qua API với ảnh/video tổng hợp. Dọn đúng graph/namespace do fixture sở hữu, không reset/migrate hoặc ghi development. Local media/staging và Chrome profile trong OS temp riêng; cổng 3000/4200/9230 phải trống. Report/screenshots tại `frontend/tmp/listing-e2e/` (Git ignore). Auth provider là fake tại ranh giới fixture; Listing HTTP, PostgreSQL, Redis, storage, video validation và Chrome là thật. Không coi đây là nghiệm thu đăng ký/OTP production.
 
-Đã kiểm chứng local: guest search/suggestions tiếng Việt, 12→14 bài bằng cuộn/cursor không trùng, chọn Province, RENT DAY controls, detail/gallery, MP4 playback, HIDDEN/DELETED bị từ chối, responsive desktop/mobile. E2E chưa chạy CI; chưa nghiệm thu WebM, Safari/Firefox hoặc video dung lượng lớn. Final Review thực hiện riêng; Phase 5A không có Listing mutations/upload/Follow UI, Chat, Admin hoặc Payment.
+Đã kiểm chứng local: guest search/suggestions tiếng Việt, 12→14 bài bằng cuộn/cursor không trùng, chọn Province, RENT DAY controls, detail/gallery, MP4 playback, HIDDEN/DELETED bị từ chối, responsive desktop/mobile. Lượt kiểm chứng Phase 5A là local. Chưa nghiệm thu WebM, Safari/Firefox hoặc video dung lượng lớn. Final Review thực hiện riêng; Phase 5A không có Listing mutations/upload/Follow UI, Chat, Admin hoặc Payment.
 
 ## Listing management và media — Phase 5B
 
@@ -118,10 +118,10 @@ npm test -- --watch=false --include="src/app/features/listing/models/listing-for
 Harness dùng lại setup/cleanup an toàn của discovery, chỉ chạy một luồng quản lý khi có flag từ root:
 
 ```powershell
-node --env-file=.video-tools/video.env --require ./backend/node_modules/tsx/dist/cjs/index.cjs frontend/e2e/listing.cjs --management
+node --require ./backend/node_modules/tsx/dist/cjs/index.cjs frontend/e2e/listing.cjs --management
 ```
 
-`video.env` phải trỏ đúng executable đã provision trong workspace hiện tại; có thể override `MEDIA_FFPROBE_PATH`/`MEDIA_FFMPEG_PATH` trong process nếu workspace đã chuyển vị trí. Report/screenshot trong `frontend/tmp/listing-e2e/management-*` (Git ignore); harness dọn đúng graph/namespace fixture, không migrate/reset hoặc ghi development. E2E này chưa đưa vào CI.
+`video.env` phải trỏ đúng executable đã provision trong workspace hiện tại; có thể override `MEDIA_FFPROBE_PATH`/`MEDIA_FFMPEG_PATH` trong process nếu workspace đã chuyển vị trí. Report/screenshot trong `frontend/tmp/listing-e2e/management-*` (Git ignore); harness dọn đúng graph/namespace fixture, không migrate/reset hoặc ghi development. Smoke CI kiểm tra tạo Listing và upload; các bước quản lý còn lại thuộc bộ đầy đủ.
 
 Giới hạn Phase 5B: chưa nghiệm thu Safari/Firefox, WebM trong browser hoặc tệp 100 MiB; delivery video vẫn tải Blob đầy đủ như Phase 5A. Tại Phase 5B chưa có consumer thông báo participant; phần này đã được bổ sung trong [Notification Module](#notification-module). Phase 5B không bao gồm Follow, Chat hoặc Admin; checklist tổng không được đánh dấu hoàn tất chỉ từ phạm vi Phase 5B.
 
@@ -142,7 +142,7 @@ npm test -- --watch=false --include="src/app/features/listing/**/*follow*.spec.t
 node --require ./backend/node_modules/tsx/dist/cjs/index.cjs frontend/e2e/listing.cjs --follow
 ```
 
-Report local Git ignore: `frontend/tmp/listing-e2e/follow-report.json`. E2E chưa đưa vào CI; chưa nghiệm thu browser ngoài Chrome hoặc đồng bộ realtime giữa thiết bị. Kết quả toàn bộ tests/typecheck/build theo CI ở commit cuối PR; không chạy full suite local.
+Report local Git ignore: `frontend/tmp/listing-e2e/follow-report.json`. Luồng Follow thuộc bộ đầy đủ. Chưa nghiệm thu browser ngoài Chrome hoặc đồng bộ realtime giữa thiết bị. Kết quả toàn bộ tests/typecheck/build theo CI ở commit cuối PR; không chạy full suite local.
 
 ## Session và bảo mật
 
@@ -154,7 +154,7 @@ Report local Git ignore: `frontend/tmp/listing-e2e/follow-report.json`. E2E chư
 - Validator dùng Unicode code point cho password/display name/bio, E.164 phone, lowercase username; Backend vẫn quyết định quyền, OTP replay/TTL/attempts, unique/cooldown và lifecycle.
 - Avatar đọc protected bytes thành Blob URL tạm và giải phóng khi không hiển thị. Dùng text binding, không innerHTML hoặc storage URL do client tự khai báo.
 - Có loading/error/empty states, retry, labels, keyboard forms, focus outline, skip link, role alert/status, responsive desktop/mobile. Thu hồi phiên rời trang riêng tư; lỗi logout được báo để thử lại.
-- Single-flight trong một instance; nhiều tab vẫn chịu CAS/revocation Backend, không chia sẻ token qua storage. Tab thua rotation cần khôi phục/đăng nhập lại, không tái sử dụng refresh cũ.
+- Single-flight trong một instance. Các tab cùng origin phối hợp qua Web Locks khi trình duyệt hỗ trợ. Mọi tab vẫn chịu CAS/revocation ở Backend và giữ Access Token trong RAM. Nếu không có Web Locks, tab thua rotation phục hồi theo response phiên hiện tại hoặc yêu cầu đăng nhập lại.
 
 ## Kiểm thử
 
@@ -165,7 +165,8 @@ npm test -- --watch=false
 npm exec -- ngc --project tsconfig.app.json --noEmit
 npm exec -- tsc --project tsconfig.spec.json --noEmit
 npm run build -- --configuration production
-node e2e/auth-user.cjs
+npm run test:e2e -- --smoke
+npm run test:e2e
 ```
 
 E2E dùng Chromium DevTools Protocol/WebSocket của Node 24, không cài thêm Playwright/dependency. Mặc định Chrome trên Windows; đặt `CHROMIUM_PATH` để chọn Chromium khác. Cần dependencies của hai project, Chrome, PostgreSQL và Redis local; các cổng 3000/3101/4200/9229 phải trống.
@@ -182,7 +183,7 @@ Job dùng Node.js 24, `npm ci` với `frontend/package-lock.json`, Angular compi
 
 Chưa bật formatting gate: `package.json` chưa có script formatting phù hợp. Kiểm tra local `npm exec -- prettier --check "src/**/*.{ts,html,scss}"` ngày 13/11/2026 phát hiện 55 file có lỗi định dạng sẵn có; cần xử lý riêng trước khi áp dụng gate toàn Frontend. Không thay mã nghiệp vụ hoặc dependency để làm CI đạt.
 
-Chrome E2E **chưa được đưa vào CI và chưa được kiểm chứng trên GitHub Actions**. Harness CDP có thể dùng Chrome headless trên Linux qua `CHROMIUM_PATH`, nhưng cần một job tích hợp riêng: dependencies cả hai project, Prisma client đã generate, PostgreSQL 17 `looply_test` đã có schema/migration phù hợp, Redis 7.4 test riêng, `backend/.env` test tạm và các cổng nêu trên. Job tương lai phải xác minh database thực tế trước khi chuẩn bị schema/dữ liệu, giữ fake SMS/email và local media trong môi trường cô lập, chờ cooldown thật và cho phép kết nối HIBP. Không dùng file `.env` hoặc credentials production. Harness hiện upsert catalog và tạo tài khoản trên test, không tự migrate; không thể chỉ thêm lệnh E2E vào job Frontend hiện tại. Thiết lập hạ tầng và chạy thành công E2E trên Actions thuộc nhiệm vụ riêng.
+Browser smoke được cấu hình trong [Backend CI](../docs/workflows/CI.md) để dùng lại PostgreSQL, Redis, Prisma và video tools. [Hướng dẫn chạy local](../docs/testing/LOCAL_TEST_GUIDE.md#6-chrome-e2e) áp dụng cho cả smoke và bộ đầy đủ. Kết quả GitHub Actions được xác nhận theo commit thực tế.
 
 ### Bằng chứng local 13/11/2026
 
@@ -231,7 +232,7 @@ Chrome integration hai tài khoản độc lập (từ root, cùng điều kiệ
 node --require ./backend/node_modules/tsx/dist/cjs/index.cjs frontend/e2e/listing.cjs --chat
 ```
 
-Harness dùng hai Chrome profile, cổng 3000/4200/9230/9231 phải trống. Dữ liệu/media tổng hợp thuộc fixture `looply_test`; Auth login/session/HTTP/Socket.IO/database/local storage thật, SMS/email vẫn fake ở ranh giới provider. Report `frontend/tmp/listing-e2e/chat-report.json`, ảnh `chat-1440.png`/`chat-390.png` là artifact local Git ignore. Chưa chạy browser này trong CI, chưa nghiệm thu Safari/Firefox/live S3 hoặc p95.
+Harness dùng hai Chrome profile, cổng 3000/4200/9230/9231 phải trống. Dữ liệu/media tổng hợp thuộc fixture `looply_test`; Auth login/session/HTTP/Socket.IO/database/local storage thật, SMS/email vẫn fake ở ranh giới provider. Report `frontend/tmp/listing-e2e/chat-report.json`, ảnh `chat-1440.png`/`chat-390.png` là artifact local Git ignore. Kịch bản Chat chuyên sâu thuộc bộ đầy đủ. Chưa nghiệm thu Safari/Firefox/live S3 hoặc p95.
 ## Notification Module
 
 Trang `/account/notifications`, chuông/badge và toast dùng cùng Auth/HTTP/Socket.IO hiện có.

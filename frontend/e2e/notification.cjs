@@ -15,6 +15,7 @@ module.exports = async function notification({
   directory,
   artifacts,
   browser,
+  smoke,
 }) {
   const contact = await fixture.user();
   const replacement = await fixture.user();
@@ -141,6 +142,14 @@ module.exports = async function notification({
     passed(
       'Notification opens the exact message, read badge updates and visible Conversation suppresses MESSAGE',
     );
+    if (smoke) {
+      await recipient.navigate(
+        '/chat',
+        `!!document.querySelector('a[href="/chat/${conversationId}"]')`,
+      );
+      passed('Restored session opens Inbox and lists the persisted conversation');
+      return;
+    }
 
     await recipient.navigate(
       '/account/notifications',

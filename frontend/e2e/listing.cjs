@@ -4,11 +4,12 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
+const { once } = require('node:events');
 const { BrowserPage } = require('./cdp.cjs');
+const { browserEnvironment } = require('./environment.cjs');
 const root = path.resolve(__dirname, '../..');
 const backend = path.join(root, 'backend');
-const dotenv = require(path.join(backend, 'node_modules/dotenv'));
-Object.assign(process.env, dotenv.parse(fs.readFileSync(path.join(backend, '.env'))));
+Object.assign(process.env, browserEnvironment(root));
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'looply-listing-e2e-'));
 const artifacts = path.join(root, 'frontend/tmp/listing-e2e');
 fs.mkdirSync(artifacts, { recursive: true });
@@ -16,6 +17,7 @@ const children = [];
 const apiPort = Number(process.env.LOOPLY_E2E_API_PORT || '3000');
 const uiPort = Number(process.env.LOOPLY_E2E_UI_PORT || '4200');
 const checks = [];
+const smoke = process.argv.includes('--smoke');
 let fixture;
 let listener;
 let page;
@@ -32,13 +34,13 @@ async function ready(url) {
   const until = Date.now() + 60000;
   while (Date.now() < until) {
     try {
-      if ((await fetch(url)).ok) return;
+      if ((await fetch(url, { signal: AbortSignal.timeout(1000) })).ok) return;
     } catch {
       /* Listener vẫn đang khởi động. */
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
-  throw new Error('Test listener timed out');
+  throw new Error(`Test listener did not become ready: ${url}`);
 }
 /** Chỉ ghi bằng chứng an toàn; không in token/mật khẩu/liên hệ fixture. */
 function passed(name) {
@@ -92,7 +94,11 @@ async function main() {
       .auth(token, { type: 'bearer' })
       .set('Content-Type', 'application/octet-stream')
       .send(bytes);
-    assert.equal(result.status, 201, 'Fixture upload failed');
+    assert.equal(
+      result.status,
+      201,
+      'Fixture upload failed. If this is a video, provision the pinned FFmpeg/FFprobe tools.',
+    );
     return result.body.id;
   }
   const videoId =
@@ -129,6 +135,7 @@ async function main() {
     listings.push(result.body);
   }
   listener = fixture.app.listen(apiPort, '127.0.0.1');
+  await once(listener, 'listening');
   if (process.argv.includes('--chat')) {
     const { attachChatRealtime } = require(path.join(backend, 'src/modules/chat/index.ts'));
     chatRealtime = attachChatRealtime(
@@ -157,7 +164,7 @@ async function main() {
     ],
     { cwd: path.join(root, 'frontend'), env: process.env },
   );
-  await ready(`http://localhost:${uiPort}`);
+  await ready(`http://localhost:${uiPort}/api/health`);
   const browser =
     process.env.CHROMIUM_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
   assert.ok(fs.existsSync(browser), 'CHROMIUM_PATH must reference installed Chrome');
@@ -197,6 +204,7 @@ async function main() {
       browser,
       image,
       chatRealtime,
+      smoke,
     });
     fs.writeFileSync(
       path.join(
@@ -230,6 +238,7 @@ async function main() {
       image,
       backend,
       passed,
+      smoke,
     });
     fs.writeFileSync(
       path.join(artifacts, 'management-report.json'),
@@ -382,6 +391,10 @@ main()
   .catch((error) => {
     console.error(`FAIL ${error.message}`);
     process.exitCode = 1;
+    fs.writeFileSync(
+      path.join(artifacts, 'failure.json'),
+      JSON.stringify({ options: process.argv.slice(2), checks, error: error.message }, null, 2),
+    );
   })
   .finally(async () => {
     if (page) {
@@ -392,12 +405,22 @@ main()
       }
       page.close();
     }
-    for (const child of children.reverse()) child.kill();
+    await Promise.all(
+      children.reverse().map(
+        /** Chờ tiến trình con dừng trước khi dọn private storage và Chrome profile. */
+        async (child) => {
+          if (child.exitCode !== null || child.signalCode !== null) return;
+          const closed = once(child, 'close');
+          child.kill();
+          await closed;
+        },
+      ),
+    );
     if (chatRealtime) chatRealtime.stop();
     if (listener) {
       listener.closeAllConnections();
       await new Promise((resolve) => listener.close(resolve));
     }
     if (fixture) await fixture.dispose();
-    // Thư mục tạm hệ điều hành chỉ chứa media tổng hợp và hồ sơ trình duyệt tạm; không xóa đệ quy bằng shell.
+    await fs.promises.rm(directory, { recursive: true, force: true, maxRetries: 5 });
   });
