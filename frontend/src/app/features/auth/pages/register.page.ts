@@ -2,7 +2,6 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import type { OtpProof, Province } from '../../../core/http/api.models';
-import { SessionService } from '../../../core/auth/session.service';
 import { UserApi } from '../../user/public-api';
 import { AuthApi } from '../data-access/auth.api';
 import { OtpInput } from '../components/otp-input';
@@ -21,7 +20,6 @@ import { Feedback } from '../../../shared/ui/feedback';
 export class RegisterPage implements OnInit {
   private readonly api = inject(AuthApi);
   private readonly users = inject(UserApi);
-  private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   readonly state = new ActionState();
   readonly catalogState = new ActionState();
@@ -66,16 +64,14 @@ export class RegisterPage implements OnInit {
     }
     await this.state.run(async () => {
       const value = this.form.getRawValue();
-      this.session.accept(
-        await this.api.register({
-          username: value.username,
-          password: value.password,
-          phone: value.phone,
-          provinceCode: value.provinceCode,
-          ...proof,
-          ...(value.email ? { email: value.email.trim().toLowerCase() } : {}),
-        }),
-      );
+      await this.api.register({
+        username: value.username,
+        password: value.password,
+        phone: value.phone,
+        provinceCode: value.provinceCode,
+        ...proof,
+        ...(value.email ? { email: value.email.trim().toLowerCase() } : {}),
+      });
       this.form.controls.password.reset();
       this.proof.set(null);
       await this.router.navigateByUrl('/account');

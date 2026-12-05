@@ -11,6 +11,7 @@ import {
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { filter, scan } from 'rxjs';
 import { SessionService } from '../../../core/auth/session.service';
 import { ConversationState } from '../state/conversation.state';
 import { ChatRealtime } from '../state/chat-realtime';
@@ -36,6 +37,13 @@ export class ConversationPage {
   private readonly session = inject(SessionService);
   private readonly params = toSignal(inject(ActivatedRoute).paramMap);
   private readonly query = toSignal(inject(ActivatedRoute).queryParamMap);
+  // Lọc trước khi Angular gộp các lần cập nhật, để sự kiện hội thoại khác không che mất tin vừa đến.
+  private readonly conversationRevision = toSignal(
+    this.realtime.conversationChanges.pipe(
+      filter((id) => id === null || id === this.params()?.get('conversationId')),
+      scan((revision) => revision + 1, 0),
+    ),
+  );
   readonly targetMessage = computed(() => {
     const value = this.query()?.get('messageId');
     return value && /^[0-9a-f-]{36}$/i.test(value) ? value : '';
@@ -72,6 +80,7 @@ export class ConversationPage {
       !this.state.messages().some((m) => m.proposal?.status === 'PENDING'),
   );
   private scope = '';
+  private revealedScope = '';
 
   /** Chỉ route/danh tính mới xóa composer; realtime refresh không làm mất bản nháp đang nhập. */
   constructor() {
@@ -81,16 +90,16 @@ export class ConversationPage {
       if (id && connected) onCleanup(this.realtime.watchConversation(id));
     });
     effect(() => {
-      this.session.token();
       const id = this.params()?.get('conversationId');
+      const active = this.session.active();
       const identity = this.session.identityVersion();
       const target = this.targetMessage();
-      this.realtime.revision();
-      const changedId = this.realtime.changedId();
+      this.conversationRevision();
       untracked(() => {
         const scope = `${identity}:${id}`;
         if (scope !== this.scope) {
           this.scope = scope;
+          this.revealedScope = '';
           this.form.reset();
           this.proposedPrice.reset();
           this.proposalOpen.set(false);
@@ -98,23 +107,12 @@ export class ConversationPage {
           this.confirm.set(null);
           this.resolveConfirm.set(null);
         }
-        if (
-          id &&
-          (scope !== this.requestedTarget?.scope ||
-            !changedId ||
-            changedId === id ||
-            target !== this.requestedTarget?.messageId)
-        ) {
-          this.requestedTarget = { scope, messageId: target };
-          void this.loadTarget(id, target);
-        }
+        if (id && active) void this.loadTarget(id, target);
       });
     });
     inject(DestroyRef).onDestroy(() => this.clearFile());
     inject(DestroyRef).onDestroy(() => this.targetGeneration++);
   }
-
-  private requestedTarget?: { scope: string; messageId: string };
 
   /** Card cũ được tìm qua keyset hiện có, dừng ngay khi đổi route/identity hoặc gặp lỗi. */
   private async loadTarget(id: string, target: string): Promise<void> {
@@ -127,7 +125,12 @@ export class ConversationPage {
     await this.state.load(id);
     if (!current()) return;
     const row = this.state.conversation();
-    if (row) this.inbox.reveal(row);
+    // Điều hướng có thể chọn nhóm Inbox ban đầu, nhưng refresh tin nhắn giữ lựa chọn sau đó.
+    const revealScope = `${this.scope}:${target}`;
+    if (row && this.revealedScope !== revealScope) {
+      this.revealedScope = revealScope;
+      this.inbox.reveal(row);
+    }
     if (!target) return;
 
     let previousCursor: string | undefined;

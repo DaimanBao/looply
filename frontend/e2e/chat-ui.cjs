@@ -123,8 +123,28 @@ module.exports = async function chatUi({
       `/chat/${conversationId}`,
       `document.querySelector('.messages')?.textContent.includes('Lịch sử kiểm thử 54') && !!document.querySelector('.older-button')`,
     );
-    await page.evaluate(
-      `document.querySelector('.messages').scrollTop=120;document.querySelector('.messages').dispatchEvent(new Event('scroll'))`,
+    await page.wait(
+      `(() => {
+        const viewport = document.querySelector('.messages');
+        return viewport.scrollHeight - viewport.clientHeight > 240 &&
+          viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 96;
+      })()`,
+      'latest history viewport is ready',
+    );
+    // Đo geometry hiện tại trước khi cuộn lên để resize sau reload không bị hiểu nhầm là thao tác đọc lịch sử.
+    await page.evaluate(`(() => {
+      const viewport = document.querySelector('.messages');
+      viewport.dispatchEvent(new Event('scroll'));
+      viewport.scrollTop = 120;
+      viewport.dispatchEvent(new Event('scroll'));
+    })()`);
+    await page.wait(
+      `(() => {
+        const viewport = document.querySelector('.messages');
+        return viewport.scrollTop >= 24 &&
+          viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight >= 96;
+      })()`,
+      'reader moved away from the latest message',
     );
     const oldTop = await page.evaluate(`document.querySelector('.messages').scrollTop`);
     await fixture.chat.messages.send(ownerPrincipal, conversationId, {
@@ -173,24 +193,62 @@ module.exports = async function chatUi({
       'Realtime burst deduplicates, respects old-history reading and cursor prepend preserves scroll position',
     );
 
-    const oldSockets = new Set([...chatRealtime.io.of('/chat').sockets.keys()]);
-    chatRealtime.io.of('/chat').disconnectSockets(true);
-    const until = Date.now() + 15000;
-    while (
-      Date.now() < until &&
-      ![...chatRealtime.io.of('/chat').sockets.keys()].some((id) => !oldSockets.has(id))
-    )
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    assert.ok(
-      [...chatRealtime.io.of('/chat').sockets.keys()].some((id) => !oldSockets.has(id)),
-      'Reconnection must create an authenticated socket',
-    );
-    await page.wait(
-      `document.querySelector('.chat-header')?.textContent.includes('Đã kết nối Chat')`,
-      'authenticated reconnect',
-    );
+    let refreshAttempts = 0;
+    let interceptionError;
+    /** Chỉ trả 429 cho lượt refresh đầu của tab kiểm thử. Lượt sau gọi API fixture thật. */
+    function interceptRefresh(event) {
+      if (event.method !== 'Fetch.requestPaused') return;
+      const { requestId } = event.params;
+      const response =
+        ++refreshAttempts === 1
+          ? page.send('Fetch.fulfillRequest', {
+              requestId,
+              responseCode: 429,
+              responseHeaders: [{ name: 'Retry-After', value: '2' }],
+            })
+          : page.send('Fetch.continueRequest', { requestId });
+      void response.catch((error) => {
+        interceptionError = error;
+      });
+    }
+    await page.fill('#chat-content', 'Bản nháp khi mất kết nối');
+    page.listeners.push(interceptRefresh);
+    await page.send('Fetch.enable', {
+      patterns: [{ urlPattern: '*/api/auth/refresh' }],
+    });
+    try {
+      chatRealtime.io.of('/chat').disconnectSockets(true);
+      await page.wait(
+        `document.querySelector('.chat-feedback')?.textContent.includes('Chat đang chờ kết nối lại.')`,
+        '429 recovery is waiting with the conversation still open',
+      );
+      assert.equal(refreshAttempts, 1);
+      assert.equal(await page.evaluate(`location.pathname === '/chat/${conversationId}'`), true);
+      await page.wait(
+        `document.querySelector('.chat-header')?.textContent.includes('Đã kết nối Chat')`,
+        'authenticated reconnect after rate limiting',
+      );
+      assert.ifError(interceptionError);
+      assert.equal(refreshAttempts, 2);
+      await fixture.chat.messages.send(ownerPrincipal, conversationId, {
+        requestId: randomUUID(),
+        content: 'Tin realtime sau khi chờ quota',
+      });
+      await page.wait(
+        `document.querySelector('.messages')?.textContent.includes('Tin realtime sau khi chờ quota')`,
+        'real Socket.IO invalidation after recovery',
+      );
+      assert.equal(
+        await page.evaluate(`document.querySelector('#chat-content').value`),
+        'Bản nháp khi mất kết nối',
+      );
+      await page.fill('#chat-content', '');
+    } finally {
+      page.listeners.splice(page.listeners.indexOf(interceptRefresh), 1);
+      await page.send('Fetch.disable');
+    }
     passed(
-      'Server disconnect refreshes the session, reconnects Socket.IO and keeps persisted history',
+      'Server disconnect and one refresh 429 recover Socket.IO, receive an invalidation and preserve the draft',
     );
 
     const direct = await fixture.chat.conversations.create(contactPrincipal, {

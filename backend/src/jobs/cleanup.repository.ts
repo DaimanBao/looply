@@ -14,13 +14,14 @@ export class CleanupRepository {
   /** Tái sử dụng các trường lease/retry và biên nhận sự kiện của outbox hiện có. */
   constructor(private readonly db: PrismaClient) {}
 
-  /** Nhận tối đa một sự kiện đến hạn, kể cả từ worker lỗi đã hết lease. */
-  async claim(): Promise<CleanupEvent | null> {
+  /** Nhận tối đa một sự kiện đến hạn; lượt dành cho Media vẫn dùng cùng lease và backoff. */
+  async claim(eventType?: CleanupEvent["eventType"]): Promise<CleanupEvent | null> {
     const rows = await this.db.$queryRaw<unknown[]>`
       UPDATE outbox_events SET status='PROCESSING', attempts=attempts+1, "lockedUntil"=NOW()+INTERVAL '2 minutes'
       WHERE id IN (SELECT id FROM outbox_events WHERE "eventType" IN ('account.delete','media.cleanup')
+        AND (${eventType ?? null}::text IS NULL OR "eventType" = ${eventType ?? null})
         AND ((status IN ('PENDING','FAILED') AND ("nextRetryAt" IS NULL OR "nextRetryAt"<=NOW()))
-          OR (status='PROCESSING' AND "lockedUntil"<NOW())) ORDER BY "createdAt" FOR UPDATE SKIP LOCKED LIMIT 1)
+          OR (status='PROCESSING' AND "lockedUntil"<NOW())) ORDER BY "createdAt", id FOR UPDATE SKIP LOCKED LIMIT 1)
       RETURNING id,"aggregateId","eventType",payload,attempts`;
     return rows.length ? eventSchema.parse(rows[0]) : null;
   }

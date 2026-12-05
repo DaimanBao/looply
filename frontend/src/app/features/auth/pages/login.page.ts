@@ -2,7 +2,6 @@ import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthApi } from '../data-access/auth.api';
-import { SessionService } from '../../../core/auth/session.service';
 import { sessionDestination } from '../../../core/auth/session-destination';
 import type { OtpProof } from '../../../core/http/api.models';
 import { usernameValidator, phoneValidator } from '../../../shared/validation/account.validators';
@@ -16,7 +15,6 @@ import { OtpInput } from '../components/otp-input';
 })
 export class LoginPage {
   private readonly api = inject(AuthApi);
-  private readonly session = inject(SessionService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   readonly deletionRequested = this.route.snapshot.queryParamMap.has('deletionRequested');
@@ -47,14 +45,14 @@ export class LoginPage {
     }
     await this.state.run(async () => {
       const proof = this.proof();
-      const payload =
+      const tokens =
         this.mode() === 'password'
           ? await this.api.login(
               this.form.controls.username.value,
               this.form.controls.password.value,
             )
           : proof && (await this.api.phoneLogin(this.phone.value, proof));
-      const tokens = this.session.accept(payload);
+      if (!tokens) return;
       this.form.controls.password.reset();
       this.proof.set(null);
       const requested = this.route.snapshot.queryParamMap.get('returnUrl');

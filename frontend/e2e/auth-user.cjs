@@ -11,6 +11,11 @@ const dotenv = require(path.join(backend, 'node_modules/dotenv'));
 const { Client } = require(path.join(backend, 'node_modules/pg'));
 const children = [];
 const report = [];
+const apiPort = Number(process.env.LOOPLY_E2E_API_PORT || 3000);
+const uiPort = Number(process.env.LOOPLY_E2E_UI_PORT || 4200);
+const inspectorPort = Number(process.env.LOOPLY_E2E_INSPECTOR_PORT || 3101);
+const ui = `http://localhost:${uiPort}`;
+const apiOrigin = `http://127.0.0.1:${apiPort}`;
 let page;
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'looply-frontend-e2e-'));
 const artifacts = path.join(root, 'frontend/tmp/e2e');
@@ -42,6 +47,11 @@ function passed(name) {
 
 /** Kiểm tra form Angular với PostgreSQL/Redis thật cô lập và chỉ bản gửi giả. */
 async function main() {
+  assert.ok(
+    [apiPort, uiPort, inspectorPort].every(
+      (port) => Number.isInteger(port) && port >= 1024 && port <= 65535,
+    ),
+  );
   const env = { ...process.env, ...dotenv.parse(fs.readFileSync(path.join(backend, '.env'))) };
   const target = new URL(env.TEST_DATABASE_URL);
   if (
@@ -68,13 +78,13 @@ async function main() {
     NODE_ENV: 'development',
     DATABASE_URL: env.TEST_DATABASE_URL,
     HOST: '127.0.0.1',
-    PORT: '3000',
+    PORT: String(apiPort),
     LOG_LEVEL: 'silent',
     AUTH_JWT_SECRET: randomBytes(48).toString('base64url'),
     AUTH_OTP_PEPPER: randomBytes(48).toString('base64url'),
     GOOGLE_CLIENT_ID: 'development-disabled',
-    AUTH_ALLOWED_ORIGINS: 'http://localhost:4200',
-    CORS_ORIGINS: 'http://localhost:4200',
+    AUTH_ALLOWED_ORIGINS: ui,
+    CORS_ORIGINS: ui,
     CORS_CREDENTIALS: 'true',
     REDIS_URL: env.TEST_REDIS_URL || 'redis://127.0.0.1:6380/15',
     SMS_PROVIDER: 'fake',
@@ -84,12 +94,12 @@ async function main() {
     MEDIA_STAGING_DIRECTORY: path.join(temporary, 'staging'),
     DEV_OTP_INSPECTOR_ENABLED: 'true',
     DEV_OTP_INSPECTOR_KEY: inspectorKey,
-    DEV_OTP_INSPECTOR_PORT: '3101',
+    DEV_OTP_INSPECTOR_PORT: String(inspectorPort),
   });
   const redisTarget = new URL(env.REDIS_URL);
   assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(redisTarget.hostname));
   assert.match(redisTarget.pathname, /^\/[1-9][0-9]*$/);
-  for (const port of [3000, 3101, 4200, 9229]) {
+  for (const port of [apiPort, inspectorPort, uiPort, 9229]) {
     const net = require('node:net');
     await new Promise((resolve, reject) => {
       const listener = net.createServer();
@@ -101,12 +111,25 @@ async function main() {
     cwd: backend,
     env,
   });
+  const proxyPath = path.join(temporary, 'proxy.json');
+  const proxy = JSON.parse(fs.readFileSync(path.join(root, 'frontend/proxy.conf.json'), 'utf8'));
+  for (const entry of Object.values(proxy)) entry.target = apiOrigin;
+  fs.writeFileSync(proxyPath, JSON.stringify(proxy));
   start(
     process.execPath,
-    ['node_modules/@angular/cli/bin/ng.js', 'serve', '--host', 'localhost', '--port', '4200'],
+    [
+      'node_modules/@angular/cli/bin/ng.js',
+      'serve',
+      '--host',
+      'localhost',
+      '--port',
+      String(uiPort),
+      '--proxy-config',
+      proxyPath,
+    ],
     { cwd: path.join(root, 'frontend'), env: process.env },
   );
-  await Promise.all([ready('http://127.0.0.1:3000/api/health'), ready('http://localhost:4200')]);
+  await Promise.all([ready(`${apiOrigin}/api/health`), ready(ui)]);
   passed('Verified looply_test PostgreSQL, isolated Redis and real API startup');
   const browser =
     process.env.CHROMIUM_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -174,10 +197,10 @@ async function main() {
   }
   /** Tạo fixture cô lập qua cùng API, không thêm trực tiếp credential/database. */
   async function api(pathname, { method = 'GET', body, token } = {}) {
-    const response = await fetch(`http://127.0.0.1:3000/api${pathname}`, {
+    const response = await fetch(`${apiOrigin}/api${pathname}`, {
       method,
       headers: {
-        Origin: 'http://localhost:4200',
+        Origin: ui,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
@@ -236,10 +259,17 @@ async function main() {
     30000,
   );
   passed('SMS OTP registration, live province catalog and automatic login');
-  assert.equal(await page.evaluate('localStorage.length + sessionStorage.length'), 0);
+  assert.equal(
+    await page.evaluate(`(() => {
+    const key = 'looply:auth-cookie-revision';
+    return sessionStorage.length === 0 && localStorage.length === 1 &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(localStorage.getItem(key));
+  })()`),
+    true,
+  );
   passed('No token in browser storage');
   const cookies = await page.send('Network.getCookies', {
-    urls: ['http://localhost:4200/api/auth/refresh'],
+    urls: [`${ui}/api/auth/refresh`],
   });
   const refresh = cookies.cookies.find((cookie) => cookie.name === 'looply_refresh');
   assert.ok(refresh?.httpOnly);
@@ -248,7 +278,7 @@ async function main() {
   passed('HttpOnly SameSite Strict refresh cookie');
   await page.navigate('/account', `!!document.querySelector('.profile-hero')`);
   const restoredCookies = await page.send('Network.getCookies', {
-    urls: ['http://localhost:4200/api/auth/refresh'],
+    urls: [`${ui}/api/auth/refresh`],
   });
   const rotatedRefresh = restoredCookies.cookies.find((cookie) => cookie.name === 'looply_refresh');
   assert.ok(rotatedRefresh?.value && rotatedRefresh.value !== refresh.value, 'Refresh must rotate');
@@ -487,17 +517,80 @@ async function main() {
     'login after reset',
   );
   passed('Email OTP recovery and login with new password');
-  const targetInfo = await page.send('Target.createTarget', {
-    url: 'http://localhost:4200/account',
-  });
-  const openTabs = await (await fetch('http://127.0.0.1:9229/json')).json();
-  const second = await BrowserPage.connect(
-    openTabs.find((tab) => tab.id === targetInfo.targetId).webSocketDebuggerUrl,
-  );
+  /** Mở tab cùng Chrome profile để cookie HttpOnly thực sự được dùng chung. */
+  async function openTab(pathname) {
+    const { targetId } = await page.send('Target.createTarget', { url: `${ui}${pathname}` });
+    const openTabs = await (await fetch('http://127.0.0.1:9229/json')).json();
+    const tab = await BrowserPage.connect(
+      openTabs.find((entry) => entry.id === targetId).webSocketDebuggerUrl,
+    );
+    return { targetId, tab };
+  }
+  const { tab: second } = await openTab('/account');
   await second.wait(`!!document.querySelector('.profile-hero')`, 'second-tab restoration');
+  const { targetId: holderId, tab: holder } = await openTab('/');
+  await holder.wait(`!!document.querySelector('app-root nav')`, 'lock holder initialized');
+  await holder.evaluate(`void navigator.locks.request('looply:auth-cookie-revision', () => new Promise(() => {
+    window.looplyTestLockHeld = true;
+  }))`);
+  await holder.wait(`window.looplyTestLockHeld === true`, 'browser lock held');
+  const refreshStatuses = [];
+  for (const tab of [page, second]) {
+    tab.listeners.push((event) => {
+      if (
+        event.method === 'Network.responseReceived' &&
+        event.params.response.url.endsWith('/api/auth/refresh')
+      )
+        refreshStatuses.push(event.params.response.status);
+    });
+  }
+  const expireAndNavigate = `(() => {
+    const original = Date.now;
+    Date.now = Object.assign(() => original() + 900000, { original });
+    document.querySelector('a[href="/account/sessions"]').click();
+  })()`;
+  try {
+    await Promise.all([page.evaluate(expireAndNavigate), second.evaluate(expireAndNavigate)]);
+    await holder.wait(
+      `navigator.locks.query().then(({ pending }) =>
+      pending.filter(({ name }) => name === 'looply:auth-cookie-revision').length === 2
+    )`,
+      'both expired tabs wait for the shared lock',
+      7000,
+    );
+    assert.deepEqual(refreshStatuses, []);
+  } finally {
+    await page.send('Target.closeTarget', { targetId: holderId });
+    holder.close();
+  }
+  await Promise.all(
+    [page, second].map((tab) =>
+      tab.wait(
+        `location.pathname === '/account/sessions' && !!document.querySelector('.list-row')`,
+        'successful rotation after the lock-owning tab closed',
+      ),
+    ),
+  );
+  assert.deepEqual(refreshStatuses, [200, 200]);
+  await Promise.all([page, second].map((tab) => tab.evaluate('Date.now = Date.now.original')));
+  passed('Two expired tabs rotate the shared cookie after the lock-owning tab closes');
+
+  await page.navigate('/auth/login', `!!document.querySelector('[formcontrolname=username]')`);
+  await page.fill('[formcontrolname=username]', otherUsername);
+  await page.fill('[formcontrolname=password]', password);
+  await page.click('Đăng nhập');
+  const otherProfile = `document.querySelector('.profile-hero')?.textContent.includes(${JSON.stringify(otherUsername)})`;
+  await page.wait(otherProfile, 'changed account owns the displayed profile');
+  await second.wait(
+    `location.pathname==='/auth/login'`,
+    'old tab loses authority on account change',
+  );
+  assert.equal(await second.evaluate(`!!document.querySelector('.list-row')`), false);
+  await second.navigate('/account', otherProfile);
+  passed('Changing the account invalidates the old tab before it can use the replacement cookie');
+
   await page.click('Đăng xuất');
   await page.wait(`location.pathname==='/auth/login'`, 'final logout');
-  await second.evaluate(`document.querySelector('a[href="/account/sessions"]').click()`);
   await second.wait(`location.pathname==='/auth/login'`, 'other-tab revocation');
   assert.equal(await second.evaluate(`!!document.querySelector('.profile-hero')`), false);
   passed('Other-tab logout revokes the server session and clears stale client authority');

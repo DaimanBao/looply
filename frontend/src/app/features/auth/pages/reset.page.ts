@@ -2,7 +2,6 @@ import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type { OtpProof } from '../../../core/http/api.models';
-import { SessionService } from '../../../core/auth/session.service';
 import { AuthApi } from '../data-access/auth.api';
 import { OtpInput } from '../components/otp-input';
 import { codePointLength } from '../../../shared/validation/account.validators';
@@ -15,7 +14,6 @@ import { Feedback } from '../../../shared/ui/feedback';
 })
 export class ResetPage {
   private readonly api = inject(AuthApi);
-  private readonly session = inject(SessionService);
   readonly state = new ActionState();
   readonly proof = signal<OtpProof | null>(null);
   readonly form = new FormGroup({
@@ -37,7 +35,6 @@ export class ResetPage {
     await this.state.run(async () => {
       const value = this.form.getRawValue();
       await this.api.reset(value.destination, value.password, proof);
-      this.session.clear();
       this.form.reset();
       this.proof.set(null);
     }, 'Đã đổi mật khẩu. Bạn có thể đăng nhập lại.');

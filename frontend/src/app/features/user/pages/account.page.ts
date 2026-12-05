@@ -20,7 +20,7 @@ export class AccountPage implements OnInit {
 
   /** Hỗ trợ thử lại sau lỗi API tạm thời. */
   async load(): Promise<void> {
-    this.store.profile.set(null);
+    this.store.invalidate();
     await this.state.run(async () => {
       await this.store.load();
     });

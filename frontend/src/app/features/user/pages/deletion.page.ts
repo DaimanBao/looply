@@ -32,7 +32,7 @@ export class DeletionPage implements OnInit {
 
   /** Đọc thông tin vòng đời mà không bật tương tác thường của tài khoản chờ xóa. */
   ngOnInit(): void {
-    this.store.profile.set(null);
+    this.store.invalidate();
     void this.state.run(async () => {
       await this.store.load();
     });
@@ -44,8 +44,7 @@ export class DeletionPage implements OnInit {
     if (!this.confirmRequest.value || !reauth) return;
     await this.state.run(async () => {
       await this.api.requestDeletion(await reauth.authorize());
-      this.session.clear();
-      this.store.profile.set(null);
+      this.store.invalidate();
       await this.router.navigate(['/auth/login'], { queryParams: { deletionRequested: '1' } });
     });
   }
