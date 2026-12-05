@@ -6,7 +6,7 @@ export class CleanupLoop {
 
   /** Để PostgreSQL nhận quyền xử lý sự kiện, giúp nhiều tiến trình backend chạy worker an toàn. */
   constructor(
-    private readonly cleanup: { runOnce(): Promise<boolean> },
+    private readonly cleanup: { runOnce(): Promise<boolean>; runBeforeBatch?(): Promise<boolean> },
     private readonly logger: Logger,
   ) {}
 
@@ -23,8 +23,15 @@ export class CleanupLoop {
 
   /** Xử lý lô nhỏ; chỉ log mã lỗi cố định, không chứa payload hoặc PII. */
   private async tick(): Promise<void> {
+    let processed = 0;
+    // Một lượt bảo trì có thể dùng một chỗ trong lô. Lỗi bảo trì vẫn để các job còn lại chạy.
     try {
-      for (let index = 0; index < 10; index++) if (!(await this.cleanup.runOnce())) break;
+      if (await this.cleanup.runBeforeBatch?.()) processed++;
+    } catch {
+      this.logger.error({ code: "CLEANUP_UNAVAILABLE" }, "Cleanup will retry");
+    }
+    try {
+      for (; processed < 10; processed++) if (!(await this.cleanup.runOnce())) break;
     } catch {
       this.logger.error({ code: "CLEANUP_UNAVAILABLE" }, "Cleanup will retry");
     }

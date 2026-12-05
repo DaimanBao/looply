@@ -24,7 +24,7 @@ export class PasswordPage implements OnInit {
 
   /** Lấy điện thoại đã xác minh có thể dùng để xác thực lại tùy chọn qua OTP. */
   ngOnInit(): void {
-    this.store.profile.set(null);
+    this.store.invalidate();
     void this.state.run(async () => {
       await this.store.load();
     });

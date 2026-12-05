@@ -1,4 +1,4 @@
-import { Injectable, effect, inject, signal } from '@angular/core';
+import { Injectable, inject, linkedSignal } from '@angular/core';
 import { UserApi } from '../data-access/user.api';
 import type { PrivateProfile } from '../../../core/http/api.models';
 import { SessionService } from '../../../core/auth/session.service';
@@ -7,13 +7,15 @@ import { SessionService } from '../../../core/auth/session.service';
 export class ProfileStore {
   private readonly api = inject(UserApi);
   private readonly session = inject(SessionService);
-  readonly profile = signal<PrivateProfile | null>(null);
+  private readonly cached = linkedSignal<number, PrivateProfile | null>({
+    source: () => this.session.identityVersion(),
+    computation: () => null,
+  });
+  readonly profile = this.cached.asReadonly();
 
-  /** Xóa trường riêng đã cache khi quyền bị xóa, kể cả khôi phục cookie thất bại. */
-  constructor() {
-    effect(() => {
-      if (!this.session.authenticated()) this.profile.set(null);
-    });
+  /** Cho phép trang xóa dữ liệu cũ trước khi tải lại hoặc khi request báo mất quyền. */
+  invalidate(): void {
+    this.cached.set(null);
   }
 
   /** Lấy dữ liệu chủ hiện tại trên mỗi trang bảo vệ thay vì giữ cache người dùng khác. */
@@ -27,7 +29,7 @@ export class ProfileStore {
     const profile = await request();
     if (identityVersion !== this.session.identityVersion() || !this.session.authenticated())
       throw new Error('Phiên đã thay đổi.');
-    this.profile.set(profile);
+    this.cached.set(profile);
     return profile;
   }
 }

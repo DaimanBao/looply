@@ -87,4 +87,42 @@ describe('SessionService', () => {
     await logout;
     expect(session.authenticated()).toBe(false);
   });
+
+  it('never refreshes or logs out with a cookie replaced by another tab', async () => {
+    session.accept({ accessToken: 'first-account', expiresIn: 900, status: 'ACTIVE' });
+    // Mô phỏng tab khác đã đổi cookie, nhưng sự kiện storage chưa được chuyển đến.
+    localStorage.setItem('looply:auth-cookie-revision', crypto.randomUUID());
+    const logout = firstValueFrom(session.logout());
+    http.expectNone('/api/auth/logout');
+    await logout;
+    expect(session.authenticated()).toBe(false);
+
+    session.accept({ accessToken: 'another-session', expiresIn: 900, status: 'ACTIVE' });
+    localStorage.setItem('looply:auth-cookie-revision', crypto.randomUUID());
+    const refresh = firstValueFrom(session.refresh());
+    http.expectNone('/api/auth/refresh');
+    await expect(refresh).rejects.toBeDefined();
+    expect(session.authenticated()).toBe(false);
+  });
+
+  it('clears local authority on a cookie change announced by another tab', () => {
+    session.accept({ accessToken: 'first-account', expiresIn: 900, status: 'ACTIVE' });
+    const key = 'looply:auth-cookie-revision';
+    const revision = crypto.randomUUID();
+    localStorage.setItem(key, revision);
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue: revision }));
+    expect(session.authenticated()).toBe(false);
+  });
+
+  it('rejects a refresh from a different JWT session even when the browser marker has not changed', async () => {
+    const first = `header.${btoa(JSON.stringify({ sid: 'first-session' }))}.signature`;
+    const second = `header.${btoa(JSON.stringify({ sid: 'other-session' }))}.signature`;
+    session.accept({ accessToken: first, expiresIn: 900, status: 'ACTIVE' });
+    const refresh = firstValueFrom(session.refresh());
+    http
+      .expectOne('/api/auth/refresh')
+      .flush({ accessToken: second, expiresIn: 900, status: 'ACTIVE' });
+    await expect(refresh).rejects.toThrow('Phiên đã thay đổi.');
+    expect(session.authenticated()).toBe(false);
+  });
 });

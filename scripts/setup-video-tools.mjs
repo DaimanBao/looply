@@ -7,16 +7,16 @@ import { createWriteStream } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-const version = "n8.1.3-35-gf1acb0a266";
-const release = "autobuild-2026-11-17-12-40";
+const version = "n8.1.3-1018-g945159fc5b";
+const release = "autobuild-2026-11-30-12-45";
 const platforms = {
   win32: {
     asset: `ffmpeg-${version}-win64-gpl-8.1.zip`,
-    sha256: "5e50099d2ad086f193889452e98bce6f5ece36e852b2390769707c3afa39659b",
+    sha256: "69f58130894c67902d03a475cc3faec8ed621118f803b32a954d430035762264",
   },
   linux: {
     asset: `ffmpeg-${version}-linux64-gpl-8.1.tar.xz`,
-    sha256: "4f88dca1e0e3079b0e8ba59a74a5bbdb8c89086a1508630616df76a56b0e0e55",
+    sha256: "3bd3f0fbc19de29dc1ab395ca8539cd4f202d6a95be6a7ff7a8e2ddb966f92da",
   },
 };
 /** Chỉ chuẩn bị release đã review, kiểm tra digest đã pin trước giải nén hoặc thực thi. */

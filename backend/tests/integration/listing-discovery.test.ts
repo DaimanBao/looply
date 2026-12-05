@@ -435,7 +435,67 @@ describe("Listing discovery with real PostgreSQL", () => {
         return original.call(new ListingDiscoveryRepository(), ids, id, followed, tx);
       },
     );
-    expect(page((await get({ q: prefix }).expect(200)).body).data).toEqual([]);
+    expect(page((await get({ q: prefix }).expect(200)).body)).toEqual({
+      data: [],
+      pagination: { nextCursor: null },
+    });
+  });
+  it("fills a page and advances from its last visible row after candidates become hidden", async () => {
+    const rows: Awaited<ReturnType<typeof listing>>[] = [];
+    const now = Date.now() - 60000;
+    for (let index = 0; index < 5; index++)
+      rows.push(await listing({ createdAt: new Date(now - index * 1000) }));
+    const original = ListingDiscoveryRepository.prototype.rows;
+    vi.spyOn(ListingDiscoveryRepository.prototype, "rows").mockImplementationOnce(async function (
+      this: ListingDiscoveryRepository,
+      ids,
+      viewerId,
+      followed,
+      tx,
+    ) {
+      await fixture.db.listing.updateMany({
+        where: { id: { in: [rows[0].id, rows[1].id] } },
+        data: { status: "HIDDEN" },
+      });
+      return original.call(this, ids, viewerId, followed, tx);
+    });
+    const query = { q: prefix, limit: 2 };
+    const first = page((await get(query).expect(200)).body);
+    expect(first.data.map((row) => row.id)).toEqual([rows[2].id, rows[3].id]);
+    expect(first.pagination.nextCursor).toBeTruthy();
+    const last = page(
+      (await get({ ...query, after: first.pagination.nextCursor }).expect(200)).body,
+    );
+    expect(last.data.map((row) => row.id)).toEqual([rows[4].id]);
+    expect(last.pagination.nextCursor).toBeNull();
+  });
+
+  it("bounds retries when every full candidate batch changes before hydration", async () => {
+    const now = Date.now() - 60000;
+    for (let index = 0; index < 7; index++)
+      await listing({ createdAt: new Date(now - index * 1000) });
+    const original = ListingDiscoveryRepository.prototype.rows;
+    const hydrate = vi
+      .spyOn(ListingDiscoveryRepository.prototype, "rows")
+      .mockImplementation(async function (
+        this: ListingDiscoveryRepository,
+        ids,
+        viewerId,
+        followed,
+        tx,
+      ) {
+        await fixture.db.listing.updateMany({
+          where: { id: { in: ids } },
+          data: { status: "HIDDEN" },
+        });
+        return original.call(this, ids, viewerId, followed, tx);
+      });
+    await get({ q: prefix, limit: 1 }).expect(503);
+    expect(hydrate).toHaveBeenCalledTimes(3);
+    hydrate.mockRestore();
+    const last = page((await get({ q: prefix, limit: 1 }).expect(200)).body);
+    expect(last.data).toHaveLength(1);
+    expect(last.pagination.nextCursor).toBeNull();
   });
   it("measures actual bounded search/nearby/random plans on 2,000 isolated Listing rows", async () => {
     await fixture.db.listing.createMany({

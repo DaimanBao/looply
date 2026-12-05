@@ -1,7 +1,8 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../../../core/http/api.config';
+import { REVOKES_SESSION_COOKIE } from '../../../core/auth/auth.interceptor';
 import type {
   AuthSession,
   ContactChange,
@@ -119,7 +120,7 @@ export class UserApi {
       this.http.post<void>(
         `${this.base}/users/me/deletion`,
         { reauthProof },
-        { withCredentials: true },
+        { withCredentials: true, context: new HttpContext().set(REVOKES_SESSION_COOKIE, true) },
       ),
     );
   }

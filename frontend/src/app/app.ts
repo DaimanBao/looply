@@ -2,6 +2,7 @@ import { Component, effect, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { SessionService } from './core/auth/session.service';
+import { activeGuard, sessionGuard } from './core/auth/auth.guards';
 import { sessionDestination } from './core/auth/session-destination';
 import { ActionState } from './shared/ui/action-state';
 import { Feedback } from './shared/ui/feedback';
@@ -21,8 +22,10 @@ export class App {
   /** Rời màn hình riêng khi thu hồi hoặc cookie hết hạn làm mất quyền phía client. */
   constructor() {
     effect(() => {
-      if (!this.session.authenticated() && this.router.url.startsWith('/account'))
-        void this.router.navigateByUrl('/auth/login');
+      if (this.session.authenticated()) return;
+      const guards = this.router.routerState.snapshot.root.firstChild?.routeConfig?.canActivate;
+      if (guards?.some((guard) => guard === activeGuard || guard === sessionGuard))
+        void this.router.navigateByUrl('/auth/login', { replaceUrl: true });
     });
   }
 
@@ -48,7 +51,7 @@ export class App {
   async logout(): Promise<void> {
     await this.logoutState.run(async () => {
       await firstValueFrom(this.session.logout());
-      await this.router.navigateByUrl('/auth/login');
+      if (!this.session.authenticated()) await this.router.navigateByUrl('/auth/login');
     });
   }
 }

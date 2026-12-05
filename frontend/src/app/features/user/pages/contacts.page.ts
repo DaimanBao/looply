@@ -42,7 +42,7 @@ export class ContactsPage implements OnInit {
 
   /** Nạp lại metadata xác minh liên hệ của chủ sở hữu. */
   ngOnInit(): void {
-    this.store.profile.set(null);
+    this.store.invalidate();
     void this.state.run(async () => {
       await this.store.load();
     });

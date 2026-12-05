@@ -14,13 +14,16 @@ export class AccountCleanup {
     private readonly sessions: SessionService,
   ) {}
 
+  /** Luôn phát hiện upload hết hạn và dành một lượt Media, kể cả khi hàng đợi account chưa rỗng. */
+  async runBeforeBatch(): Promise<boolean> {
+    await this.media.expired();
+    return this.runOnce("media.cleanup");
+  }
+
   /** Xử lý một sự kiện; lỗi trở thành retry bền vững thay vì báo DELETED thành công sai. */
-  async runOnce(): Promise<boolean> {
-    const event = await this.jobs.claim();
-    if (!event) {
-      await this.media.expired();
-      return false;
-    }
+  async runOnce(eventType?: CleanupEvent["eventType"]): Promise<boolean> {
+    const event = await this.jobs.claim(eventType);
+    if (!event) return false;
     try {
       if (event.eventType === "account.delete") await this.deleteAccount(event);
       else

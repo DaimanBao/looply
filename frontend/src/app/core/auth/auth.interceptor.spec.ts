@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { firstValueFrom } from 'rxjs';
-import { ANONYMOUS, authInterceptor } from './auth.interceptor';
+import { ANONYMOUS, REVOKES_SESSION_COOKIE, authInterceptor } from './auth.interceptor';
 import { SessionService } from './session.service';
 
 describe('Auth interceptor', () => {
@@ -158,5 +158,28 @@ describe('Auth interceptor', () => {
     expect(request.request.headers.get('Authorization')).toBe('Bearer rotated-chat-token');
     request.flush({});
     await retry;
+  });
+
+  it('refreshes before sending a deletion request and invalidates the cookie on success', async () => {
+    vi.spyOn(session, 'expiresSoon').mockReturnValue(true);
+    const url = '/api/users/me/deletion';
+    const deletion = firstValueFrom(
+      client.post(
+        url,
+        {},
+        {
+          context: new HttpContext().set(REVOKES_SESSION_COOKIE, true),
+        },
+      ),
+    );
+    http.expectNone(url);
+    http
+      .expectOne('/api/auth/refresh')
+      .flush({ accessToken: 'same-session', expiresIn: 900, status: 'ACTIVE' });
+    const request = http.expectOne(url);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer same-session');
+    request.flush(null, { status: 202, statusText: 'Accepted' });
+    await deletion;
+    expect(session.authenticated()).toBe(false);
   });
 });

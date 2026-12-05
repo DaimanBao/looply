@@ -15,6 +15,8 @@ import {
 } from "./listing-discovery-cursor";
 import type { DiscoveryQuery, PageQuery } from "./listing-discovery.schema";
 
+const MAX_DISCOVERY_ATTEMPTS = 3;
+
 export class ListingDiscoveryService {
   /** Tái sử dụng vòng đời/đồng hồ Listing và quyền phiên Auth, tách riêng lưu trữ truy vấn. */
   constructor(
@@ -43,29 +45,38 @@ export class ListingDiscoveryService {
         viewer?.userId ?? null,
         await this.listings.now(tx),
       );
-      const candidates = await this.repository.candidates(query, cursor, viewer?.userId, tx);
-      const rows = await this.repository.rows(
-        candidates.map((row) => row.id),
-        viewer?.userId,
-        scope === "followed",
-        tx,
-      );
-      const byId = new Map(rows.map((row) => [row.id, row]));
-      // Duyệt thứ tự keyset từ candidates, bỏ hàng không còn hiển thị khi đọc projection.
-      const visible = candidates.flatMap((candidate) => {
-        const row = byId.get(candidate.id);
-        return row ? [{ candidate, row }] : [];
-      });
-      const page = visible.slice(0, query.limit);
-      const last = page.at(-1);
-      return cursorPage(
-        page.map(({ row }) => listingItem(row, row.followers.length > 0)),
-        visible.length > query.limit && last
-          ? encodeDiscoveryCursor(
-              cursor,
-              boundary(last.candidate, "sort" in query ? query.sort : "NEWEST"),
-            )
-          : null,
+      for (let attempt = 0; attempt < MAX_DISCOVERY_ATTEMPTS; attempt++) {
+        const candidates = await this.repository.candidates(query, cursor, viewer?.userId, tx);
+        if (candidates.length === 0) return cursorPage([], null);
+        const rows = await this.repository.rows(
+          candidates.map((row) => row.id),
+          viewer?.userId,
+          scope === "followed",
+          tx,
+        );
+        const byId = new Map(rows.map((row) => [row.id, row]));
+        // Nếu mất hàng trong lô đầy, đọc lại cùng biên để PostgreSQL chọn hàng thay thế.
+        // Giữ seed, asOf và quyền kiểm tra khi hydrate. Cursor chỉ chứa hàng đã trả.
+        if (candidates.length > query.limit && rows.length < candidates.length) continue;
+        const page = candidates.flatMap((candidate) => {
+          const row = byId.get(candidate.id);
+          return row ? [listingItem(row, row.followers.length > 0)] : [];
+        });
+        const lookahead = page.length > query.limit;
+        return cursorPage(
+          page.slice(0, query.limit),
+          lookahead
+            ? encodeDiscoveryCursor(
+                cursor,
+                boundary(candidates[query.limit - 1], "sort" in query ? query.sort : "NEWEST"),
+              )
+            : null,
+        );
+      }
+      throw new AppError(
+        503,
+        "LISTING_UNAVAILABLE",
+        "Listings changed while loading this page. Try again.",
       );
     });
   }

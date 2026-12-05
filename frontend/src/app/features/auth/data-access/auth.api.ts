@@ -3,22 +3,25 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE } from '../../../core/http/api.config';
 import { ANONYMOUS } from '../../../core/auth/auth.interceptor';
+import { SessionService } from '../../../core/auth/session.service';
 import type {
   OtpAccepted,
   OtpPurpose,
   Registration,
   SensitiveOperation,
+  SessionTokens,
   OtpProof,
 } from '../../../core/http/api.models';
 
 @Injectable({ providedIn: 'root' })
 export class AuthApi {
   private readonly http = inject(HttpClient);
+  private readonly session = inject(SessionService);
   private readonly base = `${inject(API_BASE)}/auth`;
 
   /** Trao đổi credential công khai chủ động bỏ danh tính bearer trước đó. */
-  login(username: string, password: string): Promise<unknown> {
-    return firstValueFrom(
+  login(username: string, password: string): Promise<SessionTokens> {
+    return this.session.establish(() =>
       this.http.post<unknown>(
         `${this.base}/login/password`,
         { username: username.toLowerCase(), password },
@@ -28,8 +31,8 @@ export class AuthApi {
   }
 
   /** Gửi challenge đã chuyển dùng một lần đến endpoint đăng nhập điện thoại thật. */
-  phoneLogin(phone: string, proof: OtpProof): Promise<unknown> {
-    return firstValueFrom(
+  phoneLogin(phone: string, proof: OtpProof): Promise<SessionTokens> {
+    return this.session.establish(() =>
       this.http.post<unknown>(
         `${this.base}/login/phone`,
         { phone, ...proof },
@@ -39,8 +42,8 @@ export class AuthApi {
   }
 
   /** Gửi dữ liệu đăng ký đã xác minh và để server thiết lập cookie. */
-  register(input: Registration): Promise<unknown> {
-    return firstValueFrom(
+  register(input: Registration): Promise<SessionTokens> {
+    return this.session.establish(() =>
       this.http.post<unknown>(
         `${this.base}/register`,
         { ...input, username: input.username.toLowerCase() },
@@ -64,10 +67,12 @@ export class AuthApi {
   /** Đặt lại credential của liên hệ đã xác minh; mọi phiên server bị thu hồi. */
   reset(destination: string, password: string, proof: OtpProof): Promise<void> {
     return firstValueFrom(
-      this.http.post<void>(
-        `${this.base}/password/reset`,
-        { destination, password, ...proof },
-        this.publicOptions(),
+      this.session.revokeCookieOn(() =>
+        this.http.post<void>(
+          `${this.base}/password/reset`,
+          { destination, password, ...proof },
+          this.publicOptions(),
+        ),
       ),
     );
   }

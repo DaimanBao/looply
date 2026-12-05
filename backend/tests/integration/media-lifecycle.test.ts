@@ -10,6 +10,8 @@ import { MediaOrphanRecovery } from "../../src/modules/media/media-orphan-recove
 import request from "supertest";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { S3ObjectStore } from "../../src/modules/media/object-store";
+import { CleanupLoop } from "../../src/jobs/cleanup-loop";
+import { createLogger } from "../../src/shared/logger/logger";
 
 let fixture: AuthFixture;
 let cleanup: MediaCleanupService;
@@ -284,6 +286,83 @@ describe("Listing Media lifecycle and committed cleanup", () => {
     expect(
       (await fixture.db.mediaAsset.findUniqueOrThrow({ where: { id: data.asset.id } })).deletedAt,
     ).not.toBeNull();
+  });
+
+  it("gives expired assets and their retries a worker slot during an older account backlog", async () => {
+    const expired = await setup();
+    const protectedAsset = await setup();
+    await attach(protectedAsset);
+    await fixture.db.mediaAsset.update({
+      where: { id: expired.asset.id },
+      data: { expiresAt: new Date(0) },
+    });
+    const backlog = Array.from({ length: 24 }, (_, index) => ({
+      id: randomUUID(),
+      eventType: "account.delete",
+      aggregateType: "User",
+      aggregateId: expired.owner.id,
+      createdAt: new Date(Date.UTC(2000, 0, 1, 0, index)),
+      payload: { requestedAt: new Date(0).toISOString() },
+    }));
+    await fixture.db.outboxEvent.createMany({ data: backlog });
+    const loop = new CleanupLoop(fixture.cleanup, createLogger("silent"));
+    /** Mỗi poll dùng PostgreSQL/lease thật; đồng hồ giả chỉ kích hoạt lịch thăm dò. */
+    async function poll() {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      try {
+        loop.start();
+        vi.advanceTimersByTime(5000);
+        await loop.stop();
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+    fixture.failures.deletion = true;
+    await poll();
+    const mediaJob = await fixture.db.outboxEvent.findFirstOrThrow({
+      where: { aggregateId: expired.owner.id, eventType: "media.cleanup" },
+    });
+    expect(mediaJob).toMatchObject({ status: "FAILED", attempts: 1 });
+    expect(mediaJob.nextRetryAt).not.toBeNull();
+    expect(mediaJob.lockedUntil).toBeNull();
+    expect(fixture.objects.has(expired.asset.storageKey)).toBe(true);
+    const backlogWhere = { id: { in: backlog.map((row) => row.id) } };
+    expect(
+      await fixture.db.outboxEvent.count({ where: { ...backlogWhere, status: "PROCESSED" } }),
+    ).toBe(9);
+    expect(
+      await fixture.db.outboxEvent.count({ where: { ...backlogWhere, status: "PENDING" } }),
+    ).toBe(15);
+
+    fixture.failures.deletion = false;
+    await fixture.db.outboxEvent.update({
+      where: { id: mediaJob.id },
+      data: { nextRetryAt: new Date(0) },
+    });
+    await poll();
+    expect(await fixture.db.outboxEvent.findUnique({ where: { id: mediaJob.id } })).toMatchObject({
+      status: "PROCESSED",
+      attempts: 2,
+    });
+    expect(
+      await fixture.db.outboxEvent.count({ where: { ...backlogWhere, status: "PROCESSED" } }),
+    ).toBe(18);
+    expect(
+      await fixture.db.outboxEvent.count({
+        where: { aggregateId: expired.owner.id, eventType: "media.cleanup" },
+      }),
+    ).toBe(1);
+    expect(
+      (await fixture.db.mediaAsset.findUniqueOrThrow({ where: { id: expired.asset.id } }))
+        .deletedAt,
+    ).not.toBeNull();
+    expect(
+      await fixture.db.mediaAsset.findUnique({ where: { id: protectedAsset.asset.id } }),
+    ).toMatchObject({
+      status: "ATTACHED",
+      deletedAt: null,
+    });
+    expect(fixture.objects.has(protectedAsset.asset.storageKey)).toBe(true);
   });
 
   it("recovers old objects written after a tombstone while protecting active attachments", async () => {

@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { vi } from 'vitest';
 import { firstValueFrom } from 'rxjs';
 import { SessionService } from '../../../core/auth/session.service';
+import type { PrivateProfile } from '../../../core/http/api.models';
 import { ProfileStore } from '../../user/public-api';
 import { ReminderApi } from '../data-access/reminder.api';
 import type { ReminderField } from '../models/reminder.models';
@@ -22,6 +23,7 @@ function deferred<T>() {
 describe('ReminderState', () => {
   let state: ReminderState;
   let session: SessionService;
+  const profile = signal<PrivateProfile | null>(null);
   let api: { present: ReturnType<typeof vi.fn>; evaluate: ReturnType<typeof vi.fn> };
 
   /** Chạy effect và promise completion để kiểm tra hành vi người dùng nhìn thấy. */
@@ -37,6 +39,7 @@ describe('ReminderState', () => {
   }
 
   beforeEach(() => {
+    profile.set(null);
     api = {
       present: vi.fn().mockResolvedValue(['EMAIL', 'PROVINCE']),
       evaluate: vi.fn().mockResolvedValue([]),
@@ -46,7 +49,7 @@ describe('ReminderState', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ReminderApi, useValue: api },
-        { provide: ProfileStore, useValue: { profile: signal(null) } },
+        { provide: ProfileStore, useValue: { profile: profile.asReadonly() } },
       ],
     });
     session = TestBed.inject(SessionService);
@@ -139,7 +142,7 @@ describe('ReminderState', () => {
   it('rechecks a visible card when the User store receives a successful profile update', async () => {
     login();
     await settle();
-    TestBed.inject(ProfileStore).profile.set({
+    profile.set({
       id: 'owner',
       username: 'owner',
       displayName: 'Owner',
