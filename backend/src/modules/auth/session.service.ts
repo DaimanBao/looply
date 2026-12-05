@@ -33,10 +33,10 @@ export class SessionService {
     };
   }
 
-  /** Từ chối phiên bị thu hồi/hết hạn mỗi lần xác thực Access Token, kể cả sau đặt lại mật khẩu. */
-  async authenticate(token: string, active = true): Promise<Principal> {
+  /** Xác thực token và phiên hiện hành, dùng kết nối đang giữ khóa nếu caller truyền transaction. */
+  async authenticate(token: string, active = true, tx?: DatabaseTransaction): Promise<Principal> {
     const claims = await this.tokens.verify(token);
-    const session = await this.repository.session({ id: claims.sessionId });
+    const session = await this.repository.session({ id: claims.sessionId }, tx);
     if (
       !session ||
       session.userId !== claims.userId ||

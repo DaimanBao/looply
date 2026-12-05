@@ -18,7 +18,7 @@ export type AuthFixture = Awaited<ReturnType<typeof createAuthFixture>>;
 /** Xác minh đích PostgreSQL/Redis thật trước mọi ghi fixture; mỗi thay đổi có UUID hoặc namespace riêng. */
 export async function createAuthFixture(
   storageOverride?: ObjectStore,
-  options?: { redisUrl?: string; logger?: Logger },
+  options?: { redisUrl?: string; logger?: Logger; databasePoolSize?: number },
 ) {
   const redisUrl = process.env.TEST_REDIS_URL;
   if (!redisUrl || !/^\/[1-9][0-9]*$/.test(new URL(redisUrl).pathname))
@@ -32,6 +32,7 @@ export async function createAuthFixture(
     adapter: new PrismaPg({
       connectionString: getTestDatabaseUrl(),
       connectionTimeoutMillis: 5000,
+      max: options?.databasePoolSize,
     }),
   });
   await db.$connect();

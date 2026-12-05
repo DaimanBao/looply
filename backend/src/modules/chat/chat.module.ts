@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../../generated/prisma/client";
+import type { DatabaseTransaction } from "../../shared/database/prisma";
 import type { SessionService } from "../auth";
 import { ChatMediaService, ChatMediaRepository, type ObjectStore } from "../media";
 import { ChatRepository } from "./chat.repository";
@@ -16,7 +17,11 @@ export function createChatModule(
   db: PrismaClient,
   sessions: SessionService,
   storage: ObjectStore,
-  isViewing: (userId: string, conversationId: string) => boolean | Promise<boolean> = () => false,
+  isViewing: (
+    userId: string,
+    conversationId: string,
+    tx: DatabaseTransaction,
+  ) => boolean | Promise<boolean> = () => false,
 ) {
   const repository = new ChatRepository(db);
   const access = new ChatAccess(repository, sessions);

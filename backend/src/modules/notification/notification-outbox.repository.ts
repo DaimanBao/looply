@@ -49,7 +49,7 @@ export class NotificationOutboxRepository {
   conversations(listingId: string, through: Date, tx: DatabaseTransaction, ids?: string[]) {
     return tx.conversation.findMany({
       where: { listingId, ...(ids ? { id: { in: ids } } : { createdAt: { lte: through } }) },
-      include: { participants: true },
+      select: { id: true, participants: { select: { userId: true } } },
     });
   }
 
@@ -87,25 +87,19 @@ export class NotificationOutboxRepository {
   /** Khớp cùng predicate User công khai của Chat, kèm membership người nhận hiện tại. */
   async allowed(intent: NotificationIntent, tx: DatabaseTransaction): Promise<boolean> {
     if (intent.actorId === intent.recipientId) return false;
-    const users = await tx.user.count({
+    const eligible = await tx.user.count({
       where: {
-        AND: [
-          { id: { in: [intent.recipientId, intent.actorId] } },
-          visibleUserWhere(intent.recipientId),
+        ...visibleUserWhere(intent.recipientId),
+        OR: [
+          { id: intent.actorId },
+          {
+            id: intent.recipientId,
+            conversationParticipants: { some: { conversationId: intent.conversationId } },
+          },
         ],
       },
     });
-    return (
-      users === 2 &&
-      !!(await tx.conversationParticipant.findUnique({
-        where: {
-          conversationId_userId: {
-            conversationId: intent.conversationId,
-            userId: intent.recipientId,
-          },
-        },
-      }))
-    );
+    return eligible === 2;
   }
 
   /** Một unread MESSAGE theo constraint; event cũ không kéo lùi latest hoặc làm hồi sinh hàng đã xóa. */
@@ -114,33 +108,16 @@ export class NotificationOutboxRepository {
     event: NotificationEvent,
     tx: DatabaseTransaction,
   ): Promise<string | null> {
-    const clock = await tx.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS now`;
-    const previous = await tx.notification.aggregate({
-      where: { recipientId: intent.recipientId },
-      _max: { updatedAt: true },
-    });
-    // Recipient lock và +1 ms tạo event boundary riêng cho cả burst trong một mili giây.
-    const now = new Date(
-      Math.max(clock[0].now.getTime(), (previous._max.updatedAt?.getTime() ?? 0) + 1),
-    );
     if (
       intent.eventKey &&
       (await tx.notification.findFirst({
         where: { recipientId: intent.recipientId, eventKey: intent.eventKey },
+        select: { id: true },
       }))
     )
       return null;
+    let groupedId: string | undefined;
     if (intent.type === "MESSAGE") {
-      const existing = await tx.notification.findFirst({
-        where: {
-          recipientId: intent.recipientId,
-          conversationId: intent.conversationId,
-          type: "MESSAGE",
-          isRead: false,
-          deletedAt: null,
-        },
-        include: { latestMessage: { select: { id: true, createdAt: true } } },
-      });
       const message = await tx.message.findUniqueOrThrow({
         where: { id: intent.messageId! },
         select: { createdAt: true, id: true },
@@ -161,13 +138,34 @@ export class NotificationOutboxRepository {
         select: { id: true },
       });
       if (boundary) return null;
-      if (existing) {
-        await tx.notification.update({
-          where: { id: existing.id },
-          data: { latestMessageId: intent.messageId, lastEventId: event.id, updatedAt: now },
-        });
-        return existing.id;
-      }
+      const existing = await tx.notification.findFirst({
+        where: {
+          recipientId: intent.recipientId,
+          conversationId: intent.conversationId,
+          type: "MESSAGE",
+          isRead: false,
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+      groupedId = existing?.id;
+    }
+    const clock = await tx.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS now`;
+    const previous = await tx.notification.aggregate({
+      where: { recipientId: intent.recipientId },
+      _max: { updatedAt: true },
+    });
+    // Recipient lock và +1 ms tạo event boundary riêng cho cả burst trong một mili giây.
+    const now = new Date(
+      Math.max(clock[0].now.getTime(), (previous._max.updatedAt?.getTime() ?? 0) + 1),
+    );
+    if (groupedId) {
+      await tx.notification.update({
+        where: { id: groupedId },
+        data: { latestMessageId: intent.messageId, lastEventId: event.id, updatedAt: now },
+        select: { id: true },
+      });
+      return groupedId;
     }
     const data: Prisma.NotificationUncheckedCreateInput = {
       recipientId: intent.recipientId,
@@ -181,7 +179,7 @@ export class NotificationOutboxRepository {
       createdAt: now,
       updatedAt: now,
     };
-    return (await tx.notification.create({ data })).id;
+    return (await tx.notification.create({ data, select: { id: true } })).id;
   }
 
   /** Biên nhận và hoàn tất outbox cùng transaction Notification; fencing thất bại buộc rollback. */

@@ -329,6 +329,27 @@ describe("Listing CRUD HTTP with real PostgreSQL", () => {
     expect((await row(listing.id)).media.find((asset) => asset.isCover)?.id).toBe(c);
   });
 
+  it("reports the first invalid manifest entry without modifying existing media", async () => {
+    const original = await upload();
+    const item = await create([original]);
+    const canceled = await upload();
+    await request(fixture.app)
+      .delete(`/api/media/listing-uploads/${canceled}`)
+      .auth(actor.token, { type: "bearer" })
+      .expect(204);
+    const missing = randomUUID();
+    const body = {
+      expectedVersion: 1,
+      media: { imageIds: [canceled, missing], videoId: null },
+    };
+    expect((await patch(item.id, body).expect(409)).body.error.code).toBe("MEDIA_NOT_AVAILABLE");
+    body.media.imageIds.reverse();
+    expect((await patch(item.id, body).expect(404)).body.error.code).toBe("NOT_FOUND");
+    const current = await row(item.id);
+    expect(current.version).toBe(1);
+    expect(current.media).toMatchObject([{ id: original, position: 0, isCover: true }]);
+  });
+
   it("rolls back old cover/detachment, new attachments, content and outbox on replacement failure", async () => {
     const old = await upload();
     const fresh = await upload();

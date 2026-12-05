@@ -139,6 +139,7 @@ describe("Listing videos with real PostgreSQL, local files and FFmpeg", () => {
       await request(fixture.app).get(`/api/listings/${randomUUID()}/media/${id}`).expect(404);
       const item = await listing(id);
       const path = `/api/listings/${item.id}/media/${id}`;
+      const sizeProbe = vi.spyOn(store, "size");
       const full = await request(fixture.app).get(path).buffer(true).expect(200);
       expect(full.headers).toMatchObject({
         "content-type": `video/${extension}`,
@@ -187,6 +188,11 @@ describe("Listing videos with real PostgreSQL, local files and FFmpeg", () => {
         .set("Range", "bytes=0-1")
         .expect(200)
         .expect("Content-Length", String(original.length));
+      expect(sizeProbe).not.toHaveBeenCalled();
+      // Dù khoảng yêu cầu còn nằm trong file, sai tổng kích thước vẫn phải bị từ chối.
+      await writeFile(join(directory, "objects", row.storageKey), original.subarray(0, -1));
+      const truncated = await request(fixture.app).get(path).set("Range", "bytes=0-1").expect(503);
+      expect(truncated.body.error.code).toBe("MEDIA_UNAVAILABLE");
       expect(await readdir(join(directory, "staging"))).toEqual([]);
     },
   );

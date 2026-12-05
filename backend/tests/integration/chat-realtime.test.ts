@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
 import { io, type Socket } from "socket.io-client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAuthFixture, type AuthFixture } from "../helpers/auth-fixture";
 import { attachChatRealtime } from "../../src/modules/chat";
 import { z } from "zod";
@@ -14,7 +14,8 @@ let tokens: string[];
 let userIds: string[];
 const clients: Socket[] = [];
 beforeEach(async () => {
-  fixture = await createAuthFixture();
+  // Một kết nối phát hiện probe presence vô tình chờ lại chính pool của transaction Chat.
+  fixture = await createAuthFixture(undefined, { databasePoolSize: 1 });
   tokens = [];
   userIds = [];
   for (let index = 0; index < 3; index++) {
@@ -70,6 +71,50 @@ async function emit(socket: Socket, event: string, payload: unknown) {
 }
 
 describe("Chat real Socket.IO transport", () => {
+  it("revalidates only recipient tabs for delivery and still disconnects a revoked recipient", async () => {
+    const sender = await fixture.sessions.authenticate(tokens[0]);
+    const recipient = await fixture.sessions.authenticate(tokens[1]);
+    const row = await fixture.chat.conversations.create(sender, {
+      type: "DIRECT",
+      userId: recipient.userId,
+    });
+    const [, tab, , sameAccount] = await Promise.all([
+      ...tokens.map(connect),
+      connect(tokens[1]),
+      connect(tokens[2]),
+    ]);
+    const authenticate = vi.spyOn(fixture.sessions, "authenticate");
+    const chatUpdate = new Promise<unknown>((resolve) => tab.once("chat.changed", resolve));
+    await fixture.chat.messages.send(sender, row.id, {
+      requestId: randomUUID(),
+      content: "Tin nhắn từ REST",
+    });
+    const chatChecks = authenticate.mock.calls.length;
+    expect(await chatUpdate).toEqual({ conversationId: row.id });
+
+    authenticate.mockClear();
+    const notification = new Promise<unknown>((resolve) =>
+      sameAccount.once("notification.changed", resolve),
+    );
+    await fixture.notifications.worker.runOnce();
+    const notificationChecks = authenticate.mock.calls.length;
+    const item = (await fixture.notifications.service.list(recipient, { limit: 30 })).data[0];
+    expect(await notification).toEqual({ notificationId: item.id });
+    expect({ chatChecks, notificationChecks }).toEqual({ chatChecks: 3, notificationChecks: 2 });
+
+    await fixture.sessions.revoke(recipient, recipient.sessionId);
+    const disconnected = [tab, sameAccount].map(
+      (socket) => new Promise<void>((resolve) => socket.once("disconnect", () => resolve())),
+    );
+    await fixture.notifications.events.changed({
+      recipientId: recipient.userId,
+      notificationId: item.id,
+    });
+    await Promise.all(disconnected);
+    expect(tab.connected).toBe(false);
+    expect(sameAccount.connected).toBe(false);
+  });
+
   it("authorizes visible-conversation heartbeats and suppresses only MESSAGE while viewing", async () => {
     const sender = await fixture.sessions.authenticate(tokens[0]);
     const recipient = await fixture.sessions.authenticate(tokens[1]);

@@ -83,16 +83,13 @@ export class NotificationWorker {
       });
       const changes: NotificationChange[] = [];
       if (!processed) {
+        // Không mở rộng tập actor/recipient đã khóa nếu nguồn thay đổi giữa hai lượt đọc.
+        const lockedPairs = new Set(
+          candidates.map(({ actorId, recipientId }) => `${actorId}:${recipientId}`),
+        );
         const intents = await this.sources.intents(event, tx);
         for (const intent of intents) {
-          if (
-            !candidates.some(
-              (candidate) =>
-                candidate.recipientId === intent.recipientId &&
-                candidate.actorId === intent.actorId,
-            )
-          )
-            continue;
+          if (!lockedPairs.has(`${intent.actorId}:${intent.recipientId}`)) continue;
           if (!(await this.repository.allowed(intent, tx))) continue;
           const id = await this.repository.persist(intent, event, tx);
           if (id) changes.push({ recipientId: intent.recipientId, notificationId: id });

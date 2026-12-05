@@ -1,3 +1,5 @@
+import type { DatabaseTransaction } from "../../shared/database/prisma";
+
 export class ConversationPresence {
   private readonly entries = new Map<
     string,
@@ -5,7 +7,7 @@ export class ConversationPresence {
       userId: string;
       conversationId: string;
       expiresAt: number;
-      authorized?: () => Promise<boolean>;
+      authorized?: (tx?: DatabaseTransaction) => Promise<boolean>;
     }
   >();
 
@@ -15,7 +17,7 @@ export class ConversationPresence {
     userId: string,
     conversationId: string,
     viewing: boolean,
-    authorized?: () => Promise<boolean>,
+    authorized?: (tx?: DatabaseTransaction) => Promise<boolean>,
   ): void {
     if (!viewing) {
       const entry = this.entries.get(socketId);
@@ -36,13 +38,17 @@ export class ConversationPresence {
   }
 
   /** Một tab còn lease hợp lệ là đủ; đồng thời loại heartbeat đã hết hạn. */
-  async isViewing(userId: string, conversationId: string): Promise<boolean> {
+  async isViewing(
+    userId: string,
+    conversationId: string,
+    tx?: DatabaseTransaction,
+  ): Promise<boolean> {
     let found = false;
     for (const [socketId, entry] of this.entries) {
       if (entry.expiresAt <= Date.now()) this.entries.delete(socketId);
       else if (entry.userId === userId && entry.conversationId === conversationId) {
         try {
-          const authorized = !entry.authorized || (await entry.authorized());
+          const authorized = !entry.authorized || (await entry.authorized(tx));
           const current = this.entries.get(socketId);
           if (
             authorized &&

@@ -16,7 +16,7 @@ export class ChatAccess {
     id: string,
     run: (row: ConversationRow, tx: DatabaseTransaction) => Promise<T>,
   ): Promise<T> {
-    const candidate = await this.repository.conversation(id);
+    const candidate = await this.repository.conversationScope(id);
     if (!candidate || !candidate.participants.some((p) => p.userId === principal.userId))
       throw new AppError(404, "NOT_FOUND", "Conversation not found.");
     return this.repository.transaction(async (tx) => {

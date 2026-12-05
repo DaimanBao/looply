@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "../../generated/prisma/client";
+import { Prisma, type PrismaClient } from "../../generated/prisma/client";
 import type { DatabaseTransaction } from "../../shared/database/prisma";
 import { lockResources } from "../../shared/database/locks";
 import { visibleUserWhere } from "../user";
@@ -69,9 +69,17 @@ export class ChatRepository {
     return row.now;
   }
 
-  /** Nạp metadata sơ bộ hoặc projection đã khóa; caller luôn kiểm tra lại quyền. */
-  conversation(id: string, tx?: DatabaseTransaction) {
-    return (tx ?? this.db).conversation.findUnique({
+  /** Chỉ chọn ID cần để lập tập khóa sơ bộ hoặc tìm đích realtime, không cấp quyền. */
+  conversationScope(id: string) {
+    return this.db.conversation.findUnique({
+      where: { id },
+      select: { listingId: true, participants: { select: { userId: true } } },
+    });
+  }
+
+  /** Nạp dữ liệu hội thoại đầy đủ sau khi caller đã lấy khóa. */
+  conversation(id: string, tx: DatabaseTransaction) {
+    return tx.conversation.findUnique({
       where: { id },
       include: conversationProjection,
     });
@@ -211,26 +219,24 @@ export class ChatRepository {
   }
 
   /** Đếm tin từ đối tác sau read cursor, không tính tin bản thân gửi. */
-  unread(
-    conversationId: string,
-    userId: string,
-    last: { id: string; createdAt: Date } | null,
-    tx: DatabaseTransaction,
-  ) {
-    return tx.message.count({
-      where: {
-        conversationId,
-        senderId: { not: userId },
-        ...(last
-          ? {
-              OR: [
-                { createdAt: { gt: last.createdAt } },
-                { createdAt: last.createdAt, id: { gt: last.id } },
-              ],
-            }
-          : {}),
-      },
+  async unreadCounts(rows: ConversationRow[], userId: string, tx: DatabaseTransaction) {
+    if (!rows.length) return new Map<string, number>();
+    const boundaries = rows.map((row) => {
+      const last = row.participants.find(
+        (participant) => participant.userId === userId,
+      )?.lastReadMessage;
+      return Prisma.sql`(${row.id}::uuid, ${last?.createdAt ?? null}::timestamptz,
+        ${last?.id ?? null}::uuid)`;
     });
+    // Mỗi Conversation giữ cursor riêng, kể cả khi nhiều Message cùng timestamp.
+    const counts = await tx.$queryRaw<Array<{ id: string; unread: bigint }>>`
+      SELECT page.id, count(*) AS unread
+      FROM (VALUES ${Prisma.join(boundaries)}) AS page(id, "readAt", "readId")
+      JOIN messages m ON m."conversationId" = page.id
+        AND m."senderId" <> ${userId}::uuid
+        AND (page."readId" IS NULL OR (m."createdAt", m.id) > (page."readAt", page."readId"))
+      GROUP BY page.id`;
+    return new Map(counts.map(({ id, unread }) => [id, Number(unread)]));
   }
 
   /** Activity chỉ đổi khi có Message mới hoặc proposal chuyển trạng thái. */

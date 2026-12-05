@@ -21,10 +21,15 @@ type ServerEvents = {
   "chat.changed": (input: { conversationId: string }) => void;
   "notification.changed": (input: { notificationId: string | null }) => void;
 };
-type SocketData = { token: string };
+type SocketData = { token: string; userId: string };
 const joinInput = z.strictObject({ conversationId: chatId });
 const socketMessage = z.strictObject({ conversationId: chatId, message: messageInput });
 const socketReceipt = z.strictObject({ conversationId: chatId, messageId: chatId });
+
+/** Room theo User chỉ dùng định tuyến nội bộ, quyền phát vẫn được xác thực lại. */
+function userRoom(userId: string): string {
+  return `user:${userId}`;
+}
 
 /** Socket là transport mỏng: mọi nghiệp vụ chạy lại cùng Auth và application services của REST. */
 export function attachChatRealtime(
@@ -47,14 +52,24 @@ export function attachChatRealtime(
       const { token } = z
         .strictObject({ token: z.string().min(1).max(4096) })
         .parse(socket.handshake.auth);
-      await sessions.authenticate(token);
-      socket.data.token = token;
+      const principal = await sessions.authenticate(token);
+      socket.data = { token, userId: principal.userId };
       next();
     } catch {
       next(new Error("UNAUTHENTICATED"));
     }
   });
+  /** Socket có thể đóng sau khi chụp room; chỉ lấy các kết nối còn trong namespace. */
+  function targetSockets(userIds: string[]) {
+    return userIds.flatMap((id) =>
+      Array.from(namespace.adapter.rooms.get(userRoom(id)) ?? []).flatMap((socketId) => {
+        const socket = namespace.sockets.get(socketId);
+        return socket ? [socket] : [];
+      }),
+    );
+  }
   namespace.on("connection", (socket) => {
+    void socket.join(userRoom(socket.data.userId));
     socket.on("disconnect", () => notifications?.presence.leave(socket.id));
     let windowAt = Date.now();
     let count = 0;
@@ -98,7 +113,7 @@ export function attachChatRealtime(
     }
     socket.on("conversation.join", (input, ack) => {
       void execute(joinInput, input, ack, async (value, principal) => {
-        await chat.conversations.get(principal, value.conversationId);
+        await chat.conversations.requireParticipant(principal, value.conversationId);
         await socket.join(`conversation:${value.conversationId}`);
         return { conversationId: value.conversationId };
       });
@@ -109,14 +124,14 @@ export function attachChatRealtime(
         input,
         ack,
         async (value, principal) => {
-          await chat.conversations.get(principal, value.conversationId);
+          await chat.conversations.requireParticipant(principal, value.conversationId);
           notifications?.presence.view(
             socket.id,
             principal.userId,
             value.conversationId,
             value.viewing,
-            async () => {
-              const current = await sessions.authenticate(socket.data.token);
+            async (tx) => {
+              const current = await sessions.authenticate(socket.data.token, true, tx);
               return (
                 socket.connected &&
                 current.userId === principal.userId &&
@@ -145,7 +160,7 @@ export function attachChatRealtime(
   });
   const unsubscribeNotifications = notifications?.events.subscribe(async (change) => {
     await Promise.allSettled(
-      [...namespace.sockets.values()].map(async (socket) => {
+      targetSockets([change.recipientId]).map(async (socket) => {
         try {
           const principal = await sessions.authenticate(socket.data.token);
           if (principal.userId === change.recipientId && socket.connected)
@@ -158,12 +173,14 @@ export function attachChatRealtime(
     );
   });
   const unsubscribe = chat.events.subscribe(async (conversationId) => {
-    // Không broadcast qua room đã cache quyền: kiểm tra phiên và participant từng client ngay trước emit.
+    if (!namespace.sockets.size) return;
+    const recipients = await chat.conversations.participantIds(conversationId);
+    // Snapshot đích chỉ dùng định tuyến; tab phải còn phiên và membership tại lúc phát.
     await Promise.allSettled(
-      [...namespace.sockets.values()].map(async (socket) => {
+      targetSockets(recipients).map(async (socket) => {
         try {
           const principal = await sessions.authenticate(socket.data.token);
-          await chat.conversations.get(principal, conversationId);
+          await chat.conversations.requireParticipant(principal, conversationId);
           if (socket.connected) socket.emit("chat.changed", { conversationId });
         } catch (error) {
           if (error instanceof AppError && error.status === 401) socket.disconnect(true);

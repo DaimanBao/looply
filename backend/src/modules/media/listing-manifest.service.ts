@@ -44,15 +44,15 @@ export class ListingManifestService {
       (manifest.coverImageId && !manifest.imageIds.includes(manifest.coverImageId))
     )
       throw new AppError(400, "VALIDATION_ERROR", "Invalid media manifest.");
-    await this.repository.lockMedia(
-      [...current.map((asset) => asset.id), ...finalIds],
-      tx,
-      listingId,
-    );
+    const lockedIds = [...new Set([...current.map((asset) => asset.id), ...finalIds])];
+    await this.repository.lockMedia(lockedIds, tx, listingId);
+    const assets = await this.repository.manifestAssets(finalIds, tx);
+    const assetsById = new Map(assets.map((asset) => [asset.id, asset]));
+    const referenced = await this.repository.referencedIds(lockedIds, tx);
     const fresh: Array<{ id: string; position: number | null }> = [];
     // Duyệt đúng thứ tự ảnh rồi video để giữ lỗi đầu tiên của manifest.
     for (const entry of finalAssets) {
-      const asset = await this.repository.asset(entry.id, tx);
+      const asset = assetsById.get(entry.id.toLowerCase());
       const expectedType = entry.position === null ? "VIDEO" : "IMAGE";
       if (
         !asset ||
@@ -61,7 +61,7 @@ export class ListingManifestService {
         asset.type !== expectedType
       )
         throw new AppError(404, "NOT_FOUND", "Media not found.");
-      if ((await this.repository.referenced(entry.id, tx)) || asset.deletedAt)
+      if (referenced.has(asset.id) || asset.deletedAt)
         throw new AppError(409, "MEDIA_NOT_AVAILABLE", "Media is unavailable.");
       if (asset.status === "ATTACHED" && asset.listingId === listingId) continue;
       if (asset.status !== "TEMP" || asset.listingId)
@@ -75,7 +75,7 @@ export class ListingManifestService {
     await this.repository.clearCover(listingId, tx);
     for (const asset of current) {
       if (finalIds.includes(asset.id)) continue;
-      if (asset.uploadedById !== userId || (await this.repository.referenced(asset.id, tx)))
+      if (asset.uploadedById !== userId || referenced.has(asset.id))
         throw new AppError(409, "MEDIA_REFERENCE_CONFLICT", "Referenced media cannot be removed.");
       await this.repository.cancel(asset.id, userId, tx);
     }
@@ -113,7 +113,7 @@ export class ListingManifestService {
         throw new AppError(400, "VALIDATION_ERROR", "Choose the original video.", [
           { path: "query.variant", code: "custom" },
         ]);
-      if (!this.storage.size || !this.storage.readRange)
+      if (!this.storage.readRange)
         throw new AppError(503, "MEDIA_UNAVAILABLE", "Video storage is unavailable.");
       const [key] = videoObjectKeys(asset.storageKey);
       const size = Number(asset.sizeBytes);
@@ -133,8 +133,7 @@ export class ListingManifestService {
         };
       }
       try {
-        if ((await this.storage.size(key)) !== size) throw new Error("Incomplete stored video");
-        const body = await this.storage.readRange(key, interval.start, interval.end);
+        const body = await this.storage.readRange(key, interval.start, interval.end, size);
         // Lỗi mạng/file có thể đến lúc transaction phân quyền đang commit, trước khi nối luồng HTTP.
         body.on("error", () => {});
         return {
