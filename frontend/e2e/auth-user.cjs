@@ -5,9 +5,9 @@ const os = require('node:os');
 const { spawn, execFileSync } = require('node:child_process');
 const { randomBytes, randomInt } = require('node:crypto');
 const { BrowserPage } = require('./cdp.cjs');
+const { browserEnvironment } = require('./environment.cjs');
 const root = path.resolve(__dirname, '../..');
 const backend = path.join(root, 'backend');
-const dotenv = require(path.join(backend, 'node_modules/dotenv'));
 const { Client } = require(path.join(backend, 'node_modules/pg'));
 const children = [];
 const report = [];
@@ -52,7 +52,7 @@ async function main() {
       (port) => Number.isInteger(port) && port >= 1024 && port <= 65535,
     ),
   );
-  const env = { ...process.env, ...dotenv.parse(fs.readFileSync(path.join(backend, '.env'))) };
+  const env = browserEnvironment(root);
   const target = new URL(env.TEST_DATABASE_URL);
   if (
     env.NODE_ENV === 'production' ||
@@ -454,9 +454,13 @@ async function main() {
     `location.pathname==='/account/deletion' && document.body.textContent.includes('Tài khoản đang chờ xóa')`,
     'pending login',
   );
+  // Guard quay về cùng URL đang hiển thị; phải kiểm tra tài liệu mới sau điều hướng.
+  await page.evaluate('window.__looplyPreviousDeletionDocument = true');
   await page.navigate(
     '/account/edit',
-    `location.pathname==='/account/deletion' && document.body.textContent.includes('Tài khoản đang chờ xóa')`,
+    `!window.__looplyPreviousDeletionDocument && location.pathname==='/account/deletion'
+      && document.body.textContent.includes('Tài khoản đang chờ xóa')
+      && !!document.querySelector('.check-label input[type=checkbox]')`,
   );
   assert.equal(await page.evaluate(`!!document.querySelector('app-reauth-input')`), false);
   passed('Deletion request, revoked session, pending login and restricted routes');

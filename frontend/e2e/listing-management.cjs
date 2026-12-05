@@ -13,6 +13,7 @@ module.exports = async function management({
   image,
   backend,
   passed,
+  smoke,
 }) {
   await page.navigate(
     '/auth/login?returnUrl=/account/listings',
@@ -77,6 +78,7 @@ module.exports = async function management({
     2,
   );
   passed('Create Listing and atomically attach uploaded image/video');
+  if (smoke) return;
   await page.evaluate(`document.querySelector('a[href="/listings/${row.id}/edit"]').click()`);
   await page.wait(`!!document.querySelector('#listing-title')`, 'edit owner listing');
   await page.fill('#listing-title', 'Đèn học đã cập nhật nội dung');

@@ -30,6 +30,17 @@ Compose dùng volume external có sẵn `looply-rebuild_postgres_data` để ti�
 
 CI dùng PostgreSQL service riêng trên runner; dù cũng đặt tên database là `looply_test`, dữ liệu và kết nối độc lập với local. Chi tiết thuộc [`workflows/CI.md`](../workflows/CI.md). Credentials chỉ nằm trong cấu hình môi trường cục bộ hoặc môi trường thực thi phù hợp, không ghi vào tài liệu.
 
+### Khởi tạo Development local
+
+Từ root, tạo `.env` của Compose dựa trên [`.env.example`](../../.env.example) và đặt mật khẩu cục bộ. Trên máy mới, nếu chưa có volume PostgreSQL, tạo volume khai báo trong Compose bằng `docker volume create looply-rebuild_postgres_data`. Dùng volume hiện hữu khi đã có dữ liệu.
+
+```powershell
+docker compose up -d --wait postgres redis
+docker compose ps
+```
+
+Đối chiếu cổng và database thực trong kết nối SQL (`SELECT current_database();`), sau đó tiếp tục [cấu hình và migrate Backend](../../backend/README.md#cấu-hình-và-chạy). Cần `looply_test` thì tạo database test riêng và dùng [hướng dẫn test local](../testing/LOCAL_TEST_GUIDE.md).
+
 **Development đã xác minh ngày 12/11/2026:** `DATABASE_URL` và `SELECT current_database()` đều xác nhận `looply_dev`. Đã áp dụng thành công `0001_init`, `0002_fix_media_duration`, `0003_reject_nan_prices` bằng Prisma Migrate Deploy; lịch sử và checksum hợp lệ, đủ 17 bảng ứng dụng, các constraint/index hợp lệ và Prisma validate PASS. Không chạy integration test trên Development. Production là môi trường riêng; kết quả local không xác nhận trạng thái production.
 
 ## Chuẩn bị schema Auth + User

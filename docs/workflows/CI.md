@@ -2,7 +2,7 @@
 
 ## Phạm vi và trigger
 
-Workflow [`backend-ci.yml`](../../.github/workflows/backend-ci.yml) chạy một job `Backend checks` khi có Pull Request nhắm vào `develop`/`main`, hoặc push lên hai nhánh này. Không lọc theo đường dẫn, không dùng matrix hoặc cache. Frontend chưa nằm trong workflow này.
+Workflow [`backend-ci.yml`](../../.github/workflows/backend-ci.yml) chạy job `Backend checks` khi có Pull Request nhắm vào `develop`/`main`, hoặc push lên hai nhánh này. Chrome smoke dùng lại dịch vụ, migration, Prisma Client và FFmpeg/FFprobe của job. [Frontend CI](../../.github/workflows/frontend-ci.yml) vẫn kiểm tra kiểu, unit/component và production build độc lập.
 
 Job dùng Ubuntu, Node.js 24, PostgreSQL 17 và Redis 7.4 riêng cho từng lần chạy. Token chỉ có quyền `contents: read`; checkout không lưu credentials cho các bước tiếp theo. Job có timeout 15 phút.
 
@@ -18,7 +18,7 @@ Job dùng Ubuntu, Node.js 24, PostgreSQL 17 và Redis 7.4 riêng cho từng lầ
 
 ## Trình tự kiểm tra
 
-Mọi lệnh `run` có working directory là `backend/`:
+Các bước 1–9 chạy tại `backend/`:
 
 1. `npm ci` cài đúng dependencies từ `backend/package-lock.json`.
    Provision FFprobe/FFmpeg bằng `node ../scripts/setup-video-tools.mjs ../.video-tools`: tải artifact Windows/Linux x64 được pin theo source build, xác minh SHA-256 trước extraction, xác minh version và xuất đường dẫn qua `GITHUB_ENV`. Unit/integration video dùng executable thật, không skip khi thiếu công cụ.
@@ -30,6 +30,9 @@ Mọi lệnh `run` có working directory là `backend/`:
 7. `npm test`, `npm run test:api` và `npm run test:integration`.
 8. `npm run typecheck` và `npm exec -- tsc --project tests/tsconfig.json`.
 9. `npm run build`.
+10. Tại `frontend/`, `npm ci`, test cách nạp môi trường và `npm run test:e2e -- --smoke`. Dùng Google Chrome có sẵn trên runner [Ubuntu](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md#browsers-and-drivers), in phiên bản trước khi chạy và truyền đường dẫn qua `CHROMIUM_PATH`.
+
+Chrome smoke chạy tuần tự bốn kịch bản. Nó kiểm tra khách khám phá/xem chi tiết và phát MP4, đăng nhập và tạo Listing có ảnh/video, nhắn tin từ Listing và nhận thông báo realtime, mở Inbox khi phiên khôi phục, cùng hồ sơ/Reminder qua hai tab. Harness dùng Angular dev server với proxy, test fixture PostgreSQL/Redis đã xác minh, fake SMS/email và local storage riêng. Job dùng biến môi trường CI trực tiếp, không tạo `backend/.env`. Khi fail, job giữ JSON và ảnh chụp màn hình từ các bước đã chạy trong 7 ngày. Các luồng còn lại chạy qua [browser regression đầy đủ](../testing/LOCAL_TEST_GUIDE.md#6-chrome-e2e).
 
 Backend Core thêm script `test:api`, config `vitest.api.config.ts` và bước API integration riêng vào workflow. Cấu hình Prisma, config unit/database test và database helpers được giữ nguyên. Workflow truyền environment riêng và chỉ rõ tên config Prisma thực tế. CI dừng tại bước thất bại, không bỏ qua hoặc tự sửa test.
 

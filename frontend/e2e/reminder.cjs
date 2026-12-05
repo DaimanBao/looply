@@ -4,7 +4,7 @@ const path = require('node:path');
 const { BrowserPage } = require('./cdp.cjs');
 
 /** Nghiệm thu Reminder qua Chrome, Auth/User API, Redis và PostgreSQL test thật. */
-module.exports = async function reminder({ page, fixture, owner, artifacts, passed }) {
+module.exports = async function reminder({ page, fixture, owner, artifacts, passed, smoke }) {
   await fixture.db.user.update({
     where: { id: owner.id },
     data: { phone: null, phoneVerifiedAt: null },
@@ -87,6 +87,7 @@ module.exports = async function reminder({ page, fixture, owner, artifacts, pass
   passed(
     'Update action selects email/phone form; route changes and cookie restore do not repeat card',
   );
+  if (smoke) return;
 
   await page.click('Đăng xuất');
   await page.wait(`location.pathname === '/auth/login'`, 'logout');

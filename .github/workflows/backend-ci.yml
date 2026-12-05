@@ -133,3 +133,29 @@ jobs:
 
       - name: Build backend
         run: npm run build
+
+      - name: Install frontend dependencies for browser smoke
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run Chrome smoke against isolated services
+        id: browser_smoke
+        working-directory: frontend
+        run: |
+          node --test e2e/environment.test.cjs
+          CHROMIUM_PATH="$(command -v google-chrome)"
+          export CHROMIUM_PATH
+          "$CHROMIUM_PATH" --version
+          npm run test:e2e -- --smoke
+
+      - name: Upload browser smoke diagnostics
+        if: failure() && steps.browser_smoke.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-smoke-diagnostics
+          path: |
+            frontend/tmp/listing-e2e/failure.json
+            frontend/tmp/listing-e2e/*report.json
+            frontend/tmp/listing-e2e/*.png
+          if-no-files-found: ignore
+          retention-days: 7
