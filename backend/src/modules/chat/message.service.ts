@@ -8,6 +8,7 @@ import type { ChatRetention } from "./chat-retention.service";
 import type { ChatPage, MessageInput } from "./chat.schema";
 import { decodeChatCursor, encodeChatCursor, isAfter, payloadHash } from "./chat-policy";
 import { messageDto } from "./chat.dto";
+import { commitNewMessage } from "./chat-commit";
 
 export class MessageService {
   /** Dùng chung application service cho REST/socket; Media xử lý bytes và vòng đời asset. */
@@ -37,42 +38,34 @@ export class MessageService {
       await this.access.writable(row, tx);
       if (input.imageMediaId) await this.media.attach(input.imageMediaId, principal.userId, id, tx);
       const now = await repository.now(tx);
-      await this.retention.retire(row, now, tx);
-      const message = await repository.insertMessage(
-        {
-          conversationId: id,
-          senderId: principal.userId,
-          requestId: input.requestId,
-          type: "TEXT",
-          content: input.content ?? null,
-          imageMediaId: input.imageMediaId ?? null,
-          payloadHash: hash,
-          createdAt: now,
-        },
-        tx,
-      );
-      await repository.activity(
-        id,
-        new Date(Math.max(now.getTime(), row.lastActivityAt.getTime())),
-        true,
-        tx,
-      );
-      await repository.restore(id, tx);
       const recipientId = row.participants.find((p) => p.userId !== principal.userId)!.userId;
-      await repository.event(
-        id,
-        "chat.message.created",
+      const message = await commitNewMessage(
         {
-          conversationId: id,
-          messageId: message.id,
-          senderId: principal.userId,
+          repository,
+          retention: this.retention,
+          row,
+          tx,
+          now,
           recipientId,
           // Kiểm tra presence trên chính kết nối đang giữ khóa User, không chờ thêm slot pool.
-          suppressNotification: await this.isViewing(recipientId, id, tx),
+          suppressNotification: () => this.isViewing(recipientId, id, tx),
         },
-        tx,
+        () =>
+          repository.insertMessage(
+            {
+              conversationId: id,
+              senderId: principal.userId,
+              requestId: input.requestId,
+              type: "TEXT",
+              content: input.content ?? null,
+              imageMediaId: input.imageMediaId ?? null,
+              payloadHash: hash,
+              createdAt: now,
+            },
+            tx,
+          ),
       );
-      return { message: messageDto(message, row, now), created: true };
+      return { message, created: true };
     });
     if (result.created) await this.events.changed(id);
     return result.message;

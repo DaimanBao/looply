@@ -1,4 +1,4 @@
-export interface ChatParticipant {
+interface ChatParticipant {
   userId: string;
   displayName: string;
   status: string;

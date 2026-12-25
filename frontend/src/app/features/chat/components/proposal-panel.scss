@@ -1,0 +1,43 @@
+:host {
+  display: block;
+  flex-shrink: 0;
+}
+.proposal-form {
+  padding: 12px 24px;
+  background: #f0f5ed;
+  border-bottom: 1px solid var(--line);
+  max-height: 190px;
+  overflow-y: auto;
+}
+.proposal-form button {
+  font-size: 0.76rem;
+  padding: 8px 12px;
+}
+.proposal-form > button {
+  background: #fff;
+  color: var(--green);
+  border-color: var(--line);
+}
+.proposal-form label {
+  font-size: 0.74rem;
+  margin: 8px 0 4px;
+}
+.negotiation {
+  display: flex;
+  gap: 8px;
+}
+.negotiation input {
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+  font-size: 0.85rem;
+  padding: 8px 12px;
+}
+@media (max-width: 720px) {
+  .proposal-form {
+    padding: 10px 14px;
+  }
+  .proposal-form button {
+    min-height: 44px;
+  }
+}

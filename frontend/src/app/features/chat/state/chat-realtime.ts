@@ -5,6 +5,7 @@ import { io } from 'socket.io-client';
 import { Subject, defer, retry, throwError, timer, type Subscription } from 'rxjs';
 import { SessionService } from '../../../core/auth/session.service';
 import { API_BASE } from '../../../core/http/api.config';
+import { isUuid } from '../../../shared/validation/format';
 
 const MAX_RECOVERY_RETRIES = 3;
 const MAX_RECOVERY_DELAY_MS = 300_000;
@@ -99,15 +100,14 @@ export class ChatRealtime {
       socket.on('chat.changed', (value: unknown) => {
         if (!current() || typeof value !== 'object' || value === null) return;
         const id: unknown = Object.getOwnPropertyDescriptor(value, 'conversationId')?.value;
-        if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return;
+        if (!isUuid(id)) return;
         this.revision.update((value) => value + 1);
         this.conversationEvents.next(id);
       });
       socket.on('notification.changed', (value: unknown) => {
         if (!current() || typeof value !== 'object' || value === null) return;
         const id = Object.getOwnPropertyDescriptor(value, 'notificationId')?.value;
-        if (id === null || (typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)))
-          this.notificationEvents.next(id);
+        if (id === null || isUuid(id)) this.notificationEvents.next(id);
       });
       socket.on('disconnect', (reason) => {
         if (!current()) return;

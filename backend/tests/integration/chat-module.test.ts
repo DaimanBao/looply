@@ -9,6 +9,7 @@ import { lockResources } from "../../src/shared/database/locks";
 import { MediaCleanupRepository } from "../../src/modules/media/media-cleanup.repository";
 import { listingContract } from "../helpers/listing-contract";
 import { ChatRepository } from "../../src/modules/chat/chat.repository";
+import { ChatSnapshotRepository } from "../../src/modules/chat/chat-snapshot.repository";
 
 type Actor = { principal: Principal; token: string };
 let fixture: AuthFixture;
@@ -128,8 +129,8 @@ describe("Chat PostgreSQL/HTTP integration", () => {
       type: "LISTING",
       listingId: item.id,
     });
-    const publish = ChatRepository.prototype.publishSnapshot;
-    vi.spyOn(ChatRepository.prototype, "publishSnapshot").mockImplementation(
+    const publish = ChatSnapshotRepository.prototype.publishSnapshot;
+    vi.spyOn(ChatSnapshotRepository.prototype, "publishSnapshot").mockImplementation(
       async (id, messageId, size, createdAt, tx) => {
         await tx.listingCardSnapshot.update({
           where: { id },

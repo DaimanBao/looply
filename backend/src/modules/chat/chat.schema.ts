@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { priceString, resourceId } from "../../shared/http/validation";
 
-export const chatId = z.uuid().transform((value) => value.toLowerCase());
+export const chatId = resourceId;
 export const conversationInput = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("LISTING"), listingId: chatId }),
   z.strictObject({ type: z.literal("DIRECT"), userId: chatId }),
@@ -25,10 +26,7 @@ export const proposalInput = z
   .strictObject({
     requestId: chatId,
     kind: z.enum(["LISTED_PRICE", "NEGOTIATED_PRICE", "EXCHANGE_CONTACT"]),
-    proposedPrice: z
-      .string()
-      .regex(/^[1-9][0-9]{0,14}$/)
-      .optional(),
+    proposedPrice: priceString.optional(),
   })
   .refine((value) =>
     value.kind === "NEGOTIATED_PRICE" ? !!value.proposedPrice : value.proposedPrice === undefined,

@@ -1,4 +1,5 @@
 import { FormControl, FormGroup, type ValidatorFn, Validators } from '@angular/forms';
+import { PRICE_PATTERN } from '../../../shared/validation/format';
 import type { ListingType, RentalUnit } from './listing.models';
 
 /** Đếm code point sau btrim ASCII giống PostgreSQL và validator Backend. */
@@ -32,8 +33,7 @@ export function listingForm() {
       validators: (control) => {
         const type: unknown = control.get('type')?.value;
         const price: unknown = control.get('price')?.value;
-        return type === 'EXCHANGE' ||
-          (typeof price === 'string' && /^[1-9][0-9]{0,14}$/.test(price))
+        return type === 'EXCHANGE' || (typeof price === 'string' && PRICE_PATTERN.test(price))
           ? null
           : { listingPrice: true };
       },

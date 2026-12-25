@@ -1,4 +1,15 @@
-import { record } from '../../../core/http/api.decode';
+import {
+  boolean,
+  choice,
+  date as decodeDate,
+  integer,
+  nullable,
+  nullableText,
+  price as decodePrice,
+  record,
+  text,
+  uuid,
+} from '../../../core/http/api.decode';
 import type {
   ChatConversation,
   ChatListing,
@@ -7,63 +18,62 @@ import type {
   ChatProposal,
   ChatSnapshot,
 } from '../models/chat.models';
+import { isUuid } from '../../../shared/validation/format';
 
-/** Từ chối payload khác contract thay vì ép unknown thành DTO được tin cậy. */
-function text(value: unknown): string {
-  if (typeof value !== 'string') throw new Error('Phản hồi Chat không hợp lệ.');
-  return value;
-}
-
-/** Phân biệt null hợp lệ với thiếu trường trong response. */
-function optionalText(value: unknown): string | null {
-  return value === null ? null : text(value);
-}
-
-/** Kiểm tra tập enum hữu hạn và giữ kiểu literal cho template. */
-function choice<const T extends string>(value: unknown, choices: readonly T[]): T {
-  const result = choices.find((item) => item === value);
-  if (!result) throw new Error('Trạng thái Chat không hợp lệ.');
-  return result;
-}
+const invalidResponse = 'Phản hồi Chat không hợp lệ.';
+const invalidState = 'Trạng thái Chat không hợp lệ.';
+const invalidId = 'Định danh Chat không hợp lệ.';
+const invalidPrice = 'Giá giao dịch không hợp lệ.';
+const invalidTime = 'Thời gian Chat không hợp lệ.';
 
 /** Kiểm tra UUID trước khi ghép đường dẫn tài nguyên. */
 function id(value: unknown): string {
-  const result = text(value);
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result))
-    throw new Error('Định danh Chat không hợp lệ.');
-  return result;
+  return uuid(text(value, invalidResponse), invalidId);
 }
 
 /** Đường dẫn media chỉ được phép về đúng API nội bộ; không nhận URL bên thứ ba. */
 function mediaPath(value: unknown): string | null {
-  const result = optionalText(value);
-  const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-  const allowed = new RegExp(
-    `^/api/(?:conversations/${uuid}/messages/${uuid}/(?:image|snapshot)|listings/${uuid}/media/${uuid}\\?variant=thumbnail)$`,
-    'i',
-  );
-  if (result !== null && !allowed.test(result)) throw new Error('Đường dẫn ảnh không hợp lệ.');
+  const result = nullableText(value, invalidResponse);
+  if (result === null) return null;
+  const [path, query, extra] = result.split('?');
+  const parts = path.split('/');
+  const conversation =
+    parts.length === 7 &&
+    parts[4]?.toLowerCase() === 'messages' &&
+    isUuid(parts[3]) &&
+    isUuid(parts[5]) &&
+    ['image', 'snapshot'].includes(parts[6]?.toLowerCase() ?? '') &&
+    query === undefined;
+  const listing =
+    parts.length === 6 &&
+    parts[4]?.toLowerCase() === 'media' &&
+    isUuid(parts[3]) &&
+    isUuid(parts[5]) &&
+    query?.toLowerCase() === 'variant=thumbnail';
+  const allowed =
+    extra === undefined &&
+    parts[0] === '' &&
+    parts[1]?.toLowerCase() === 'api' &&
+    ((parts[2]?.toLowerCase() === 'conversations' && conversation) ||
+      (parts[2]?.toLowerCase() === 'listings' && listing));
+  if (!allowed) throw new Error('Đường dẫn ảnh không hợp lệ.');
   return result;
 }
 
 /** Giá tiền được giữ dạng chuỗi để không mất độ chính xác Decimal. */
 function price(value: unknown): string | null {
-  const result = optionalText(value);
-  if (result !== null && !/^[1-9][0-9]{0,14}$/.test(result))
-    throw new Error('Giá giao dịch không hợp lệ.');
-  return result;
+  if (value === null) return null;
+  return decodePrice(text(value, invalidResponse), invalidPrice);
 }
 
 /** Kiểm tra timestamp tại ranh giới HTTP. */
 function date(value: unknown): string {
-  const result = text(value);
-  if (!Number.isFinite(Date.parse(result))) throw new Error('Thời gian Chat không hợp lệ.');
-  return result;
+  return decodeDate(text(value, invalidResponse), invalidTime);
 }
 
 /** Mã thuê của server không được thay đổi khi nhập giá thương lượng. */
 function unit(value: unknown): 'DAY' | 'MONTH' | null {
-  return value === null ? null : choice(value, ['DAY', 'MONTH']);
+  return nullable(value, (entry) => choice(entry, ['DAY', 'MONTH'], invalidState));
 }
 
 /** Thông tin Listing hiện tại chỉ phục vụ card ngữ cảnh, không ghi đè snapshot cũ. */
@@ -73,9 +83,9 @@ function listing(value: unknown): ChatListing | null {
   return {
     id: id(row['id']),
     ownerId: id(row['ownerId']),
-    title: text(row['title']),
-    type: choice(row['type'], ['SALE', 'RENT', 'EXCHANGE']),
-    status: choice(row['status'], ['ACTIVE', 'HIDDEN', 'DELETED']),
+    title: text(row['title'], invalidResponse),
+    type: choice(row['type'], ['SALE', 'RENT', 'EXCHANGE'], invalidState),
+    status: choice(row['status'], ['ACTIVE', 'HIDDEN', 'DELETED'], invalidState),
     price: price(row['price']),
     rentalUnit: unit(row['rentalUnit']),
     coverPath: mediaPath(row['coverPath']),
@@ -85,31 +95,35 @@ function listing(value: unknown): ChatListing | null {
 /** Kiểm tra Inbox/detail có đúng hai participant và số chưa đọc không âm. */
 export function decodeConversation(value: unknown): ChatConversation {
   const row = record(value);
-  if (
-    !Array.isArray(row['participants']) ||
-    row['participants'].length !== 2 ||
-    typeof row['unreadCount'] !== 'number' ||
-    !Number.isSafeInteger(row['unreadCount']) ||
-    row['unreadCount'] < 0 ||
-    typeof row['hidden'] !== 'boolean'
-  )
+  const participants = row['participants'];
+  if (!Array.isArray(participants) || participants.length !== 2)
     throw new Error('Hội thoại không hợp lệ.');
+  const unreadCount = integer(row['unreadCount'], {
+    min: 0,
+    max: Number.MAX_SAFE_INTEGER,
+    message: 'Hội thoại không hợp lệ.',
+  });
+  const hidden = boolean(row['hidden'], 'Hội thoại không hợp lệ.');
   return {
     id: id(row['id']),
-    type: choice(row['type'], ['DIRECT', 'LISTING']),
-    participants: row['participants'].map((value: unknown) => {
+    type: choice(row['type'], ['DIRECT', 'LISTING'], invalidState),
+    participants: participants.map((value: unknown) => {
       const p = record(value);
       return {
         userId: id(p['userId']),
-        displayName: text(p['displayName']),
-        status: choice(p['status'], ['ACTIVE', 'PENDING_DELETION', 'DELETING', 'DELETED']),
+        displayName: text(p['displayName'], invalidResponse),
+        status: choice(
+          p['status'],
+          ['ACTIVE', 'PENDING_DELETION', 'DELETING', 'DELETED'],
+          invalidState,
+        ),
       };
     }),
     listing: listing(row['listing']),
-    unreadCount: row['unreadCount'],
-    hidden: row['hidden'],
+    unreadCount,
+    hidden,
     createdAt: date(row['createdAt']),
-    lastMessageAt: row['lastMessageAt'] === null ? null : date(row['lastMessageAt']),
+    lastMessageAt: nullable(row['lastMessageAt'], date),
   };
 }
 
@@ -119,9 +133,13 @@ function proposal(value: unknown): ChatProposal | null {
   const row = record(value);
   return {
     id: id(row['id']),
-    kind: choice(row['kind'], ['LISTED_PRICE', 'NEGOTIATED_PRICE', 'EXCHANGE_CONTACT']),
-    status: choice(row['status'], ['PENDING', 'ACCEPTED', 'REJECTED']),
-    type: choice(row['type'], ['SALE', 'RENT', 'EXCHANGE']),
+    kind: choice(
+      row['kind'],
+      ['LISTED_PRICE', 'NEGOTIATED_PRICE', 'EXCHANGE_CONTACT'],
+      invalidState,
+    ),
+    status: choice(row['status'], ['PENDING', 'ACCEPTED', 'REJECTED'], invalidState),
+    type: choice(row['type'], ['SALE', 'RENT', 'EXCHANGE'], invalidState),
     listedPrice: price(row['listedPrice']),
     proposedPrice: price(row['proposedPrice']),
     rentalUnit: unit(row['rentalUnit']),
@@ -132,14 +150,14 @@ function proposal(value: unknown): ChatProposal | null {
 function snapshot(value: unknown): ChatSnapshot | null {
   if (value === null) return null;
   const row = record(value);
-  if (typeof row['imageAvailable'] !== 'boolean') throw new Error('Snapshot không hợp lệ.');
+  const imageAvailable = boolean(row['imageAvailable'], 'Snapshot không hợp lệ.');
   return {
     listingId: id(row['listingId']),
-    title: text(row['title']),
-    type: choice(row['type'], ['SALE', 'RENT', 'EXCHANGE']),
+    title: text(row['title'], invalidResponse),
+    type: choice(row['type'], ['SALE', 'RENT', 'EXCHANGE'], invalidState),
     listedPrice: price(row['listedPrice']),
     rentalUnit: unit(row['rentalUnit']),
-    imageAvailable: row['imageAvailable'],
+    imageAvailable,
     imagePath: mediaPath(row['imagePath']),
   };
 }
@@ -152,10 +170,10 @@ export function decodeMessage(value: unknown): ChatMessage {
     conversationId: id(row['conversationId']),
     senderId: id(row['senderId']),
     requestId: id(row['requestId']),
-    type: choice(row['type'], ['TEXT', 'TRANSACTION_CARD']),
-    content: optionalText(row['content']),
+    type: choice(row['type'], ['TEXT', 'TRANSACTION_CARD'], invalidState),
+    content: nullableText(row['content'], invalidResponse),
     createdAt: date(row['createdAt']),
-    state: choice(row['state'], ['SENT', 'DELIVERED', 'READ']),
+    state: choice(row['state'], ['SENT', 'DELIVERED', 'READ'], invalidState),
     imagePath: mediaPath(row['imagePath']),
     proposal: proposal(row['proposal']),
     snapshot: snapshot(row['snapshot']),
@@ -169,6 +187,8 @@ export function decodeChatPage<T>(value: unknown, decode: (item: unknown) => T):
     throw new Error('Trang Chat không hợp lệ.');
   return {
     data: row['data'].map(decode),
-    pagination: { nextCursor: optionalText(record(row['pagination'])['nextCursor']) },
+    pagination: {
+      nextCursor: nullableText(record(row['pagination'])['nextCursor'], invalidResponse),
+    },
   };
 }

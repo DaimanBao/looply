@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map } from 'rxjs';
 import { API_BASE } from '../../../core/http/api.config';
-import { record } from '../../../core/http/api.decode';
+import { choice, date, integer, record, text, uuid } from '../../../core/http/api.decode';
 
 export interface MediaUpload {
   id: string;
@@ -10,35 +10,26 @@ export interface MediaUpload {
   expiresAt: string;
 }
 
+const invalidUpload = 'Phản hồi upload không hợp lệ.';
+
 /** Kiểm tra TEMP sẵn sàng, loại thực tế và thời hạn trước khi dùng ID trong manifest. */
 export function decodeUpload(value: unknown): MediaUpload {
   const row = record(value);
-  const id = row['id'];
-  const type = row['type'];
-  const expiresAt = row['expiresAt'];
-  const duration = row['durationSeconds'];
-  const validType =
-    type === 'IMAGE'
-      ? row['mimeType'] === 'image/webp' && duration === null
-      : type === 'VIDEO' &&
-        ['video/mp4', 'video/webm'].includes(String(row['mimeType'])) &&
-        typeof duration === 'number' &&
-        Number.isInteger(duration) &&
-        duration >= 1 &&
-        duration <= 180;
-  if (
-    row['status'] !== 'TEMP' ||
-    typeof id !== 'string' ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ||
-    typeof expiresAt !== 'string' ||
-    !Number.isFinite(Date.parse(expiresAt)) ||
-    !validType ||
-    typeof row['sizeBytes'] !== 'string' ||
-    !/^[1-9][0-9]*$/.test(row['sizeBytes'])
-  ) {
-    throw new Error('Phản hồi upload không hợp lệ.');
+  const id = uuid(row['id'], invalidUpload);
+  const type = choice(row['type'], ['IMAGE', 'VIDEO'], invalidUpload);
+  const expiresAt = date(row['expiresAt'], invalidUpload);
+  if (row['status'] !== 'TEMP') throw new Error(invalidUpload);
+  if (type === 'IMAGE') {
+    if (row['mimeType'] !== 'image/webp' || row['durationSeconds'] !== null)
+      throw new Error(invalidUpload);
+  } else {
+    if (row['mimeType'] !== 'video/mp4' && row['mimeType'] !== 'video/webm')
+      throw new Error(invalidUpload);
+    integer(row['durationSeconds'], { min: 1, max: 180, message: invalidUpload });
   }
-  return { id, type: type === 'IMAGE' ? 'IMAGE' : 'VIDEO', expiresAt };
+  const sizeBytes = text(row['sizeBytes'], invalidUpload);
+  if (!/^[1-9][0-9]*$/.test(sizeBytes)) throw new Error(invalidUpload);
+  return { id, type, expiresAt };
 }
 
 @Injectable({ providedIn: 'root' })

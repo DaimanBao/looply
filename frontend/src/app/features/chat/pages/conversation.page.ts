@@ -13,17 +13,27 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { filter, scan } from 'rxjs';
 import { SessionService } from '../../../core/auth/session.service';
+import { PRICE_PATTERN, isUuid } from '../../../shared/validation/format';
 import { ConversationState } from '../state/conversation.state';
 import { ChatRealtime } from '../state/chat-realtime';
 import { ChatImage } from '../components/chat-image';
 import { ChatComposer } from '../components/chat-composer';
 import { MessageHistory } from '../components/message-history';
+import { ProposalPanel } from '../components/proposal-panel';
 import { InboxState } from '../state/inbox.state';
 import type { ChatProposalInput } from '../models/chat.models';
+import { loadTargetHistory } from './target-history';
 
 @Component({
   selector: 'app-conversation',
-  imports: [RouterLink, ReactiveFormsModule, ChatImage, ChatComposer, MessageHistory],
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    ChatImage,
+    ChatComposer,
+    MessageHistory,
+    ProposalPanel,
+  ],
   providers: [ConversationState],
   templateUrl: './conversation.page.html',
   styleUrl: './conversation.page.scss',
@@ -46,7 +56,7 @@ export class ConversationPage {
   );
   readonly targetMessage = computed(() => {
     const value = this.query()?.get('messageId');
-    return value && /^[0-9a-f-]{36}$/i.test(value) ? value : '';
+    return isUuid(value) ? value : '';
   });
   readonly targetError = signal('');
   private targetGeneration = 0;
@@ -121,31 +131,20 @@ export class ConversationPage {
     /** Cùng ranh giới route và tài khoản cho cả reveal, phân trang và lỗi đích. */
     const current = () =>
       generation === this.targetGeneration && identity === this.session.identityVersion();
-    this.targetError.set('');
-    await this.state.load(id);
-    if (!current()) return;
-    const row = this.state.conversation();
-    // Điều hướng có thể chọn nhóm Inbox ban đầu, nhưng refresh tin nhắn giữ lựa chọn sau đó.
-    const revealScope = `${this.scope}:${target}`;
-    if (row && this.revealedScope !== revealScope) {
-      this.revealedScope = revealScope;
-      this.inbox.reveal(row);
-    }
-    if (!target) return;
-
-    let previousCursor: string | undefined;
-    while (current()) {
-      if (this.state.messages().some((message) => message.id === target)) return;
-      const cursor = this.state.nextCursor();
-      // Trang lỗi có thể giữ cursor cũ; dừng thay vì gọi lại cùng trang.
-      if (!cursor || cursor === previousCursor || this.state.error()) break;
-      previousCursor = cursor;
-      await this.state.older();
-    }
-    if (!current()) return;
-    this.targetError.set(
-      'Nội dung được nhắc đến không còn khả dụng. Bạn vẫn có thể xem hội thoại.',
-    );
+    await loadTargetHistory({
+      state: this.state,
+      id,
+      target,
+      isCurrent: current,
+      reveal: (row) => {
+        // Điều hướng có thể chọn nhóm Inbox ban đầu, nhưng refresh tin nhắn giữ lựa chọn sau đó.
+        const revealScope = `${this.scope}:${target}`;
+        if (this.revealedScope === revealScope) return;
+        this.revealedScope = revealScope;
+        this.inbox.reveal(row);
+      },
+      setError: (message) => this.targetError.set(message),
+    });
   }
 
   /** Lấy lại nội dung khi người dùng quay lại tab, cập nhật read cursor sau render. */
@@ -200,7 +199,7 @@ export class ConversationPage {
     const listing = this.state.conversation()?.listing;
     if (!listing || !this.canPropose()) return;
     const price = this.proposedPrice.value.trim();
-    if (negotiated && !/^[1-9][0-9]{0,14}$/.test(price)) {
+    if (negotiated && !PRICE_PATTERN.test(price)) {
       this.fileError.set('Giá đề xuất là số nguyên dương, tối đa 15 chữ số.');
       return;
     }

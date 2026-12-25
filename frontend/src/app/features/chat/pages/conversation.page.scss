@@ -136,38 +136,6 @@
   background: #fff1f0;
   color: #96303a;
 }
-.proposal-form {
-  padding: 12px 24px;
-  background: #f0f5ed;
-  border-bottom: 1px solid var(--line);
-  max-height: 190px;
-  overflow-y: auto;
-  flex-shrink: 0;
-}
-.proposal-form button {
-  font-size: 0.76rem;
-  padding: 8px 12px;
-}
-.proposal-form > button {
-  background: #fff;
-  color: var(--green);
-  border-color: var(--line);
-}
-.proposal-form label {
-  font-size: 0.74rem;
-  margin: 8px 0 4px;
-}
-.negotiation {
-  display: flex;
-  gap: 8px;
-}
-.negotiation input {
-  min-width: 0;
-  flex: 1;
-  width: 100%;
-  font-size: 0.85rem;
-  padding: 8px 12px;
-}
 .confirmation {
   background: #fcf7eb;
   padding: 12px 24px;
@@ -223,7 +191,6 @@
   .header-identity > span {
     font-size: 0.64rem;
   }
-  .proposal-form,
   .confirmation {
     padding: 10px 14px;
   }
@@ -238,8 +205,7 @@
     display: grid;
     place-items: center;
   }
-  .proposal-toggle,
-  .proposal-form button {
+  .proposal-toggle {
     min-height: 44px;
   }
 }

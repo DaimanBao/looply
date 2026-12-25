@@ -1,6 +1,6 @@
 import type { ListingType, RentalUnit } from './listing.models';
 
-export interface ListingManifest {
+interface ListingManifest {
   imageIds: string[];
   coverImageId: string;
   videoId: string | null;

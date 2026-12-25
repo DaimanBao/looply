@@ -2,14 +2,23 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { spawn, execFileSync } = require('node:child_process');
+const { execFileSync } = require('node:child_process');
 const { randomBytes, randomInt } = require('node:crypto');
-const { BrowserPage } = require('./cdp.cjs');
 const { browserEnvironment } = require('./environment.cjs');
-const root = path.resolve(__dirname, '../..');
-const backend = path.join(root, 'backend');
+const {
+  root,
+  backend,
+  start,
+  stopChildren,
+  ready,
+  assertPortsFree,
+  writeProxyConfig,
+  openBrowser,
+  openTab,
+  setViewport,
+  captureScreenshot,
+} = require('./harness.cjs');
 const { Client } = require(path.join(backend, 'node_modules/pg'));
-const children = [];
 const report = [];
 const apiPort = Number(process.env.LOOPLY_E2E_API_PORT || 3000);
 const uiPort = Number(process.env.LOOPLY_E2E_UI_PORT || 4200);
@@ -21,24 +30,6 @@ const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'looply-frontend-e2e-'))
 const artifacts = path.join(root, 'frontend/tmp/e2e');
 fs.mkdirSync(artifacts, { recursive: true });
 
-/** Khởi động tiến trình con cô lập, không in môi trường, credential hoặc request body. */
-function start(command, args, options) {
-  const child = spawn(command, args, { ...options, windowsHide: true, stdio: 'ignore' });
-  children.push(child);
-  return child;
-}
-/** Chờ listener HTTP với deadline giới hạn. */
-async function ready(url, timeout = 60000) {
-  const until = Date.now() + timeout;
-  while (Date.now() < until) {
-    try {
-      const response = await fetch(url);
-      if (response.ok) return;
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error('Development listener did not become ready');
-}
 /** Chỉ báo kiểm tra theo tên, không token, OTP, credential hoặc giá trị liên hệ. */
 function passed(name) {
   report.push(name);
@@ -99,22 +90,12 @@ async function main() {
   const redisTarget = new URL(env.REDIS_URL);
   assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(redisTarget.hostname));
   assert.match(redisTarget.pathname, /^\/[1-9][0-9]*$/);
-  for (const port of [apiPort, inspectorPort, uiPort, 9229]) {
-    const net = require('node:net');
-    await new Promise((resolve, reject) => {
-      const listener = net.createServer();
-      listener.once('error', () => reject(new Error(`E2E port ${port} already in use`)));
-      listener.listen(port, '127.0.0.1', () => listener.close(resolve));
-    });
-  }
+  await assertPortsFree([apiPort, inspectorPort, uiPort, 9229], 'E2E');
   start(process.execPath, ['--require', 'tsx/cjs', '../frontend/e2e/backend.cjs'], {
     cwd: backend,
     env,
   });
-  const proxyPath = path.join(temporary, 'proxy.json');
-  const proxy = JSON.parse(fs.readFileSync(path.join(root, 'frontend/proxy.conf.json'), 'utf8'));
-  for (const entry of Object.values(proxy)) entry.target = apiOrigin;
-  fs.writeFileSync(proxyPath, JSON.stringify(proxy));
+  const proxyPath = writeProxyConfig(temporary, apiPort);
   start(
     process.execPath,
     [
@@ -131,26 +112,11 @@ async function main() {
   );
   await Promise.all([ready(`${apiOrigin}/api/health`), ready(ui)]);
   passed('Verified looply_test PostgreSQL, isolated Redis and real API startup');
-  const browser =
-    process.env.CHROMIUM_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-  if (!fs.existsSync(browser))
-    throw new Error('Set CHROMIUM_PATH to an installed Chromium browser');
-  start(
-    browser,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--remote-debugging-port=9229',
-      `--user-data-dir=${temporary}`,
-      'about:blank',
-    ],
-    { env: process.env },
-  );
-  await ready('http://127.0.0.1:9229/json/version');
-  const tabs = await (await fetch('http://127.0.0.1:9229/json')).json();
-  page = await BrowserPage.connect(tabs.find((tab) => tab.type === 'page').webSocketDebuggerUrl);
+  page = await openBrowser({
+    port: 9229,
+    userDataDir: temporary,
+    extraArgs: ['--no-default-browser-check'],
+  });
   let lastOtp;
   const requests = new Map();
   page.listeners.push((message) => {
@@ -472,18 +438,9 @@ async function main() {
   );
   passed('Explicit account deletion cancellation');
   for (const width of [1440, 390]) {
-    await page.send('Emulation.setDeviceMetricsOverride', {
-      width,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: width < 600,
-    });
+    await setViewport(page, width, { mobile: width < 600 });
     assert.equal(await page.evaluate('document.documentElement.scrollWidth<=innerWidth'), true);
-    const screenshot = await page.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(
-      path.join(artifacts, `account-${width}.png`),
-      Buffer.from(screenshot.data, 'base64'),
-    );
+    await captureScreenshot(page, path.join(artifacts, `account-${width}.png`));
   }
   passed('Desktop and mobile layout without horizontal overflow');
   await page.click('Đăng xuất');
@@ -521,18 +478,9 @@ async function main() {
     'login after reset',
   );
   passed('Email OTP recovery and login with new password');
-  /** Mở tab cùng Chrome profile để cookie HttpOnly thực sự được dùng chung. */
-  async function openTab(pathname) {
-    const { targetId } = await page.send('Target.createTarget', { url: `${ui}${pathname}` });
-    const openTabs = await (await fetch('http://127.0.0.1:9229/json')).json();
-    const tab = await BrowserPage.connect(
-      openTabs.find((entry) => entry.id === targetId).webSocketDebuggerUrl,
-    );
-    return { targetId, tab };
-  }
-  const { tab: second } = await openTab('/account');
+  const { page: second } = await openTab(page, `${ui}/account`, 9229);
   await second.wait(`!!document.querySelector('.profile-hero')`, 'second-tab restoration');
-  const { targetId: holderId, tab: holder } = await openTab('/');
+  const { targetId: holderId, page: holder } = await openTab(page, `${ui}/`, 9229);
   await holder.wait(`!!document.querySelector('app-root nav')`, 'lock holder initialized');
   await holder.evaluate(`void navigator.locks.request('looply:auth-cookie-revision', () => new Promise(() => {
     window.looplyTestLockHeld = true;
@@ -624,8 +572,7 @@ main()
           `[...document.querySelectorAll('.error')].map(e=>e.textContent).join(' ')`,
         ),
       );
-      const screenshot = await page.send('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(path.join(artifacts, 'failure.png'), Buffer.from(screenshot.data, 'base64'));
+      await captureScreenshot(page, path.join(artifacts, 'failure.png'));
     }
     process.exitCode = 1;
   })
@@ -637,6 +584,6 @@ main()
       } catch {}
       page.close();
     }
-    for (const child of children.reverse()) child.kill();
+    await stopChildren(false);
     // Giữ file trình duyệt tạm trong thư mục tạm hệ điều hành; không xóa đệ quy đường dẫn tính toán tại đây.
   });

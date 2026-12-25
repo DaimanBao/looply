@@ -1,7 +1,6 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const { BrowserPage } = require('./cdp.cjs');
+const { openTab, setViewport, captureScreenshot } = require('./harness.cjs');
 
 /** Nghiệm thu Reminder qua Chrome, Auth/User API, Redis và PostgreSQL test thật. */
 module.exports = async function reminder({ page, fixture, owner, artifacts, passed, smoke }) {
@@ -37,26 +36,13 @@ module.exports = async function reminder({ page, fixture, owner, artifacts, pass
     'three missing fields',
   );
   for (const width of [1440, 390]) {
-    await page.send('Emulation.setDeviceMetricsOverride', {
-      width,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: width < 500,
-    });
+    await setViewport(page, width);
     assert.equal(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), true);
-    const screenshot = await page.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(
-      path.join(artifacts, `reminder-${width}.png`),
-      Buffer.from(screenshot.data, 'base64'),
-    );
+    await captureScreenshot(page, path.join(artifacts, `reminder-${width}.png`));
   }
   passed('Guest quiet; real login shows one grouped card, responsive 1440/390');
 
-  const tab = await page.send('Target.createTarget', { url: 'about:blank' });
-  const tabs = await (await fetch('http://127.0.0.1:9230/json')).json();
-  const second = await BrowserPage.connect(
-    tabs.find((item) => item.id === tab.targetId).webSocketDebuggerUrl,
-  );
+  const { targetId, page: second } = await openTab(page, 'about:blank', 9230);
   try {
     await second.navigate(
       '/account',
@@ -68,7 +54,7 @@ module.exports = async function reminder({ page, fixture, owner, artifacts, pass
     );
   } finally {
     second.close();
-    await page.send('Target.closeTarget', { targetId: tab.targetId });
+    await page.send('Target.closeTarget', { targetId });
   }
   passed('Second tab shares the same Auth session without another card');
 

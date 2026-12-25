@@ -2,18 +2,26 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { once } = require('node:events');
-const { BrowserPage } = require('./cdp.cjs');
 const { browserEnvironment } = require('./environment.cjs');
-const root = path.resolve(__dirname, '../..');
-const backend = path.join(root, 'backend');
+const {
+  root,
+  backend,
+  start,
+  stopChildren,
+  ready,
+  assertPortsFree,
+  writeProxyConfig,
+  browserPath,
+  openBrowser,
+  setViewport,
+  captureScreenshot,
+} = require('./harness.cjs');
 Object.assign(process.env, browserEnvironment(root));
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'looply-listing-e2e-'));
 const artifacts = path.join(root, 'frontend/tmp/listing-e2e');
 fs.mkdirSync(artifacts, { recursive: true });
-const children = [];
 const apiPort = Number(process.env.LOOPLY_E2E_API_PORT || '3000');
 const uiPort = Number(process.env.LOOPLY_E2E_UI_PORT || '4200');
 const checks = [];
@@ -23,25 +31,6 @@ let listener;
 let page;
 let chatRealtime;
 
-/** Chỉ khởi động tiến trình thuộc test, ẩn cửa sổ helper Windows và giữ kín credential. */
-function start(command, args, options) {
-  const child = spawn(command, args, { ...options, windowsHide: true, stdio: 'ignore' });
-  children.push(child);
-  return child;
-}
-/** Chờ listener test mà không để tiến trình chạy vô thời hạn. */
-async function ready(url) {
-  const until = Date.now() + 60000;
-  while (Date.now() < until) {
-    try {
-      if ((await fetch(url, { signal: AbortSignal.timeout(1000) })).ok) return;
-    } catch {
-      /* Listener vẫn đang khởi động. */
-    }
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  throw new Error(`Test listener did not become ready: ${url}`);
-}
 /** Chỉ ghi bằng chứng an toàn; không in token/mật khẩu/liên hệ fixture. */
 function passed(name) {
   checks.push(name);
@@ -62,13 +51,10 @@ async function main() {
   assert.match(redis.pathname, /^\/[1-9][0-9]*$/);
   process.env.TEST_REDIS_URL = redis.href;
   process.env.MEDIA_STAGING_DIRECTORY = path.join(directory, 'staging');
-  for (const port of [apiPort, uiPort, 9230, ...(process.argv.includes('--chat') ? [9231] : [])]) {
-    await new Promise((resolve, reject) => {
-      const server = require('node:net').createServer();
-      server.once('error', () => reject(new Error(`Test port ${port} is in use`)));
-      server.listen(port, '127.0.0.1', () => server.close(resolve));
-    });
-  }
+  await assertPortsFree(
+    [apiPort, uiPort, 9230, ...(process.argv.includes('--chat') ? [9231] : [])],
+    'Test',
+  );
   process.chdir(backend);
   const { createAuthFixture } = require(path.join(backend, 'tests/helpers/auth-fixture.ts'));
   const { LocalObjectStore } = require(path.join(backend, 'src/modules/media/object-store.ts'));
@@ -146,10 +132,7 @@ async function main() {
       fixture.notifications,
     );
   }
-  const proxyPath = path.join(directory, 'proxy.json');
-  const proxy = JSON.parse(fs.readFileSync(path.join(root, 'frontend/proxy.conf.json'), 'utf8'));
-  for (const value of Object.values(proxy)) value.target = `http://127.0.0.1:${apiPort}`;
-  fs.writeFileSync(proxyPath, JSON.stringify(proxy));
+  const proxyPath = writeProxyConfig(directory, apiPort);
   start(
     process.execPath,
     [
@@ -165,25 +148,12 @@ async function main() {
     { cwd: path.join(root, 'frontend'), env: process.env },
   );
   await ready(`http://localhost:${uiPort}/api/health`);
-  const browser =
-    process.env.CHROMIUM_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-  assert.ok(fs.existsSync(browser), 'CHROMIUM_PATH must reference installed Chrome');
-  start(
-    browser,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--autoplay-policy=no-user-gesture-required',
-      '--remote-debugging-port=9230',
-      `--user-data-dir=${path.join(directory, 'chrome')}`,
-      'about:blank',
-    ],
-    {},
-  );
-  await ready('http://127.0.0.1:9230/json/version');
-  const tabs = await (await fetch('http://127.0.0.1:9230/json')).json();
-  page = await BrowserPage.connect(tabs.find((tab) => tab.type === 'page').webSocketDebuggerUrl);
+  const browser = browserPath();
+  page = await openBrowser({
+    port: 9230,
+    userDataDir: path.join(directory, 'chrome'),
+    extraArgs: ['--autoplay-policy=no-user-gesture-required'],
+  });
   if (process.argv.includes('--chat')) {
     await require(
       process.argv.includes('--reminders')
@@ -280,19 +250,10 @@ async function main() {
   );
   passed('Real cursor continuation, infinite scroll and ID deduplication');
   for (const width of [1440, 390]) {
-    await page.send('Emulation.setDeviceMetricsOverride', {
-      width,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: width < 500,
-    });
+    await setViewport(page, width);
     assert.equal(await page.evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
     await page.evaluate('window.scrollTo(0,0)');
-    const screenshot = await page.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(
-      path.join(artifacts, `feed-${width}.png`),
-      Buffer.from(screenshot.data, 'base64'),
-    );
+    await captureScreenshot(page, path.join(artifacts, `feed-${width}.png`));
   }
   passed('Discovery responsive layout at 1440 and 390 pixels');
   await page.fill('input[type=search]', `${marker} den hoc 0`);
@@ -342,18 +303,9 @@ async function main() {
   await page.wait(`document.querySelector('video').currentTime > 0`, 'native video playback');
   passed('Guest detail, real media delivery, gallery switch and native MP4 playback');
   for (const width of [1440, 390]) {
-    await page.send('Emulation.setDeviceMetricsOverride', {
-      width,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: width < 500,
-    });
+    await setViewport(page, width);
     assert.equal(await page.evaluate(`document.documentElement.scrollWidth <= innerWidth`), true);
-    const screenshot = await page.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(
-      path.join(artifacts, `detail-${width}.png`),
-      Buffer.from(screenshot.data, 'base64'),
-    );
+    await captureScreenshot(page, path.join(artifacts, `detail-${width}.png`));
   }
   passed('Detail responsive layout at 1440 and 390 pixels');
   const hidden = await request(fixture.app)
@@ -405,17 +357,7 @@ main()
       }
       page.close();
     }
-    await Promise.all(
-      children.reverse().map(
-        /** Chờ tiến trình con dừng trước khi dọn private storage và Chrome profile. */
-        async (child) => {
-          if (child.exitCode !== null || child.signalCode !== null) return;
-          const closed = once(child, 'close');
-          child.kill();
-          await closed;
-        },
-      ),
-    );
+    await stopChildren();
     if (chatRealtime) chatRealtime.stop();
     if (listener) {
       listener.closeAllConnections();

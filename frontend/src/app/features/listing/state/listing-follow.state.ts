@@ -12,7 +12,7 @@ interface FollowEntry {
   error: string;
   revision: number;
 }
-export interface FollowRead {
+interface FollowRead {
   identity: number;
   revision: number;
 }

@@ -67,38 +67,14 @@
     }
   }
   @if (canPropose() && proposalOpen()) {
-    <section class="proposal-form" aria-label="Tạo đề xuất giao dịch">
-      <button type="button" (click)="prepareProposal(false)" [disabled]="state.busy()">
-        {{
-          conversation.listing?.type === 'EXCHANGE'
-            ? 'Liên hệ trao đổi'
-            : 'Liên hệ theo giá niêm yết'
-        }}
-      </button>
-      @if (conversation.listing?.type !== 'EXCHANGE') {
-        <label for="proposed-price"
-          >Giá đề xuất (₫)
-          @if (conversation.listing?.rentalUnit) {
-            / {{ conversation.listing?.rentalUnit === 'DAY' ? 'ngày' : 'tháng' }}
-          }
-        </label>
-        <div class="negotiation">
-          <input
-            id="proposed-price"
-            inputmode="numeric"
-            [formControl]="proposedPrice"
-            placeholder="Nhập giá đề xuất"
-          /><button
-            class="primary"
-            type="button"
-            (click)="prepareProposal(true)"
-            [disabled]="state.busy()"
-          >
-            Đề xuất giá mới
-          </button>
-        </div>
-      }
-    </section>
+    @if (conversation.listing; as listing) {
+      <app-proposal-panel
+        [listing]="listing"
+        [priceControl]="proposedPrice"
+        [busy]="state.busy()"
+        (prepare)="prepareProposal($event)"
+      />
+    }
   }
 }
 @if (realtime.error()) {

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { AppError } from "../../shared/errors/app-error";
+import { decodeCursorPayload, encodeCursorPayload } from "../../shared/http/cursor-codec";
 
 /** Thêm tháng lịch UTC, giữ thời gian trong ngày và clamp ngày cuối tháng. */
 export function addMonthsUTC(date: Date, months: number): Date {
@@ -43,7 +44,7 @@ const cursorSchema = z.strictObject({ scope: z.string(), time: z.iso.datetime(),
 export function decodeChatCursor(after: string | undefined, scope: string) {
   if (!after) return undefined;
   try {
-    const cursor = cursorSchema.parse(JSON.parse(Buffer.from(after, "base64url").toString("utf8")));
+    const cursor = cursorSchema.parse(decodeCursorPayload(after));
     if (cursor.scope !== scope) throw new Error("Wrong scope");
     return { id: cursor.id, createdAt: new Date(cursor.time) };
   } catch {
@@ -53,7 +54,5 @@ export function decodeChatCursor(after: string | undefined, scope: string) {
 
 /** Giữ keyset không phụ thuộc hàng biên còn tồn tại trong dữ liệu. */
 export function encodeChatCursor(scope: string, row: { id: string; createdAt: Date }): string {
-  return Buffer.from(
-    JSON.stringify({ scope, time: row.createdAt.toISOString(), id: row.id }),
-  ).toString("base64url");
+  return encodeCursorPayload({ scope, time: row.createdAt.toISOString(), id: row.id });
 }

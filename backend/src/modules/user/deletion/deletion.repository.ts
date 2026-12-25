@@ -3,7 +3,7 @@ import type { DatabaseTransaction } from "../../../shared/database/prisma";
 import { lockResources } from "../../../shared/database/locks";
 import { randomBytes } from "node:crypto";
 
-export const deletionEventType = "account.delete";
+const deletionEventType = "account.delete";
 export class DeletionRepository {
   /** Dùng vòng đời User và outbox hiện có; không cần schema mới. */
   constructor(private readonly db: PrismaClient) {}

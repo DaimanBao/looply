@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { BrowserPage } = require('./cdp.cjs');
+const { openBrowser, setViewport, captureScreenshot } = require('./harness.cjs');
 
 /** Luồng Notification thật dùng hai browser, REST/Socket.IO, PostgreSQL và Redis test đã xác minh. */
 module.exports = async function notification({
@@ -10,32 +10,16 @@ module.exports = async function notification({
   owner,
   listing,
   passed,
-  start,
-  ready,
   directory,
   artifacts,
-  browser,
   smoke,
 }) {
   const contact = await fixture.user();
   const replacement = await fixture.user();
-  start(
-    browser,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--remote-debugging-port=9231',
-      `--user-data-dir=${path.join(directory, 'chrome-notification-owner')}`,
-      'about:blank',
-    ],
-    {},
-  );
-  await ready('http://127.0.0.1:9231/json/version');
-  const tabs = await (await fetch('http://127.0.0.1:9231/json')).json();
-  const recipient = await BrowserPage.connect(
-    tabs.find((tab) => tab.type === 'page').webSocketDebuggerUrl,
-  );
+  const recipient = await openBrowser({
+    port: 9231,
+    userDataDir: path.join(directory, 'chrome-notification-owner'),
+  });
 
   /** Đăng nhập qua form thật, không đưa credential vào log/artifacts. */
   async function login(target, user, returnUrl) {
@@ -245,12 +229,7 @@ module.exports = async function notification({
     );
 
     for (const width of [1440, 390]) {
-      await recipient.send('Emulation.setDeviceMetricsOverride', {
-        width,
-        height: 900,
-        deviceScaleFactor: 1,
-        mobile: width < 500,
-      });
+      await setViewport(recipient, width);
       await recipient.navigate(
         '/account/notifications',
         `!!document.querySelector('#notifications-title')`,
@@ -259,11 +238,7 @@ module.exports = async function notification({
         await recipient.evaluate('document.documentElement.scrollWidth <= innerWidth'),
         true,
       );
-      const screenshot = await recipient.send('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(
-        path.join(artifacts, `notification-${width}.png`),
-        Buffer.from(screenshot.data, 'base64'),
-      );
+      await captureScreenshot(recipient, path.join(artifacts, `notification-${width}.png`));
     }
     await recipient.navigate(
       '/account/notifications',

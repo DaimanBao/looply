@@ -3,6 +3,7 @@ import { principal } from "../auth";
 import { z } from "zod";
 import type { ListingUploadService } from "./listing-upload.service";
 import { validatedHandler } from "../../shared/middleware/validate-request";
+import { resourceId } from "../../shared/http/validation";
 
 /** Ánh xạ giao thức upload thô/hủy mà không tiết lộ storage key. */
 export function createListingUploadController(service: ListingUploadService) {
@@ -25,7 +26,7 @@ export function createListingUploadController(service: ListingUploadService) {
   };
   /** Xác định hủy chỉ bằng UUID tài nguyên và người upload đã xác thực. */
   const cancel = validatedHandler(
-    z.object({ params: z.object({ mediaId: z.uuid().transform((id) => id.toLowerCase()) }) }),
+    z.object({ params: z.object({ mediaId: resourceId }) }),
     async ({ params }, response) => {
       await service.cancel(principal(response), params.mediaId);
       response.status(204).end();

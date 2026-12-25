@@ -1,9 +1,10 @@
 import { Prisma, type PrismaClient } from "../../generated/prisma/client";
 import type { DatabaseTransaction } from "../../shared/database/prisma";
 import { lockResources } from "../../shared/database/locks";
+import { dbNow } from "../../shared/database/sql";
 import { visibleUserWhere } from "../user";
 
-export const conversationProjection = {
+const conversationProjection = {
   participants: {
     include: {
       user: { select: { id: true, displayName: true, status: true } },
@@ -29,7 +30,7 @@ export const conversationProjection = {
     },
   },
 } satisfies Prisma.ConversationInclude;
-export const messageProjection = {
+const messageProjection = {
   proposal: true,
   cardSnapshot: true,
 } satisfies Prisma.MessageInclude;
@@ -64,9 +65,7 @@ export class ChatRepository {
 
   /** Đọc thời gian thực sau chờ khóa; clock PostgreSQL không cố định ở đầu transaction. */
   async now(tx: DatabaseTransaction): Promise<Date> {
-    const [row] = await tx.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS now`;
-    if (!row) throw new Error("Database clock unavailable");
-    return row.now;
+    return dbNow(tx);
   }
 
   /** Chỉ chọn ID cần để lập tập khóa sơ bộ hoặc tìm đích realtime, không cấp quyền. */
@@ -281,94 +280,5 @@ export class ChatRepository {
     tx: DatabaseTransaction,
   ) {
     return tx.transactionProposal.update({ where: { id }, data });
-  }
-
-  /** Đặt trước snapshot có tracking nguồn trước khi copy ngoài transaction. */
-  reserveSnapshot(data: Prisma.ListingCardSnapshotUncheckedCreateInput, tx: DatabaseTransaction) {
-    return tx.listingCardSnapshot.create({ data });
-  }
-
-  /** Đọc snapshot mới nhất sau khi đã khóa Conversation; không tin trạng thái trước copy. */
-  snapshot(id: string, tx: DatabaseTransaction) {
-    return tx.listingCardSnapshot.findUnique({ where: { id } });
-  }
-
-  /** Tra metadata cho inventory key riêng; ảnh AVAILABLE không bao giờ bị xóa theo tuổi file. */
-  snapshotByKey(imageStorageKey: string) {
-    return this.db.listingCardSnapshot.findUnique({ where: { imageStorageKey } });
-  }
-
-  /** Token MVCC ngắn hạn ngăn worker cũ xác nhận thế hệ cleanup vừa được writer muộn mở lại. */
-  async snapshotVersion(id: string, tx?: DatabaseTransaction): Promise<string | undefined> {
-    const [row] = await (tx ?? this.db).$queryRaw<
-      Array<{ version: string }>
-    >`SELECT xmin::text AS version FROM listing_card_snapshots WHERE id=${id}::uuid`;
-    return row?.version;
-  }
-
-  /** Cập nhật snapshot do service chọn, giữ source ref chỉ trong thời gian staging. */
-  updateSnapshot(
-    id: string,
-    data: Prisma.ListingCardSnapshotUncheckedUpdateInput,
-    tx: DatabaseTransaction,
-  ) {
-    return tx.listingCardSnapshot.update({ where: { id }, data });
-  }
-
-  /** Hàng rào lease ngay tại UPDATE cuối ngăn publish trễ dù các câu SQL trước đó đã chờ lâu. */
-  async publishSnapshot(
-    id: string,
-    messageId: string,
-    size: number,
-    createdAt: Date,
-    tx: DatabaseTransaction,
-  ): Promise<number> {
-    return tx.$executeRaw`UPDATE listing_card_snapshots
-      SET "messageId"=${messageId}::uuid, "snapshotCreatedAt"=${createdAt},
-        "imageState"='AVAILABLE', "imageSizeBytes"=${BigInt(size)},
-        "sourceMediaId"=NULL, "sourceListingVersion"=NULL
-      WHERE id=${id}::uuid AND "imageState"='PREPARING'
-        AND "createdAt" > clock_timestamp() - INTERVAL '15 minutes'`;
-  }
-
-  /** Nạp tập ảnh có khả năng hết hạn trong một Conversation đang khóa. */
-  snapshots(conversationId: string, tx: DatabaseTransaction) {
-    return tx.listingCardSnapshot.findMany({
-      where: { conversationId, imageState: { in: ["AVAILABLE", "PREPARING"] } },
-    });
-  }
-
-  /** Worker quét có phân trang định danh; không tải toàn bộ snapshot trong một nhịp. */
-  cleanupConversations(after?: string) {
-    return this.db.conversation.findMany({
-      where: {
-        ...(after ? { id: { gt: after } } : {}),
-        cardSnapshots: { some: { imageState: { not: "DELETED" } } },
-      },
-      select: { id: true },
-      orderBy: { id: "asc" },
-      take: 20,
-    });
-  }
-
-  /** Tombstone cho phép retry vật lý mà không phục hồi quyền phục vụ. */
-  revokedSnapshots(after?: string) {
-    return this.db.listingCardSnapshot.findMany({
-      where: { imageState: "REVOKED", ...(after ? { id: { gt: after } } : {}) },
-      take: 20,
-      orderBy: { id: "asc" },
-    });
-  }
-
-  /** Hoàn tất sự kiện cleanup sau khi vật lý và tombstone đã xong; consumer Notification không xử lý loại này. */
-  completeSnapshotCleanup(conversationId: string, snapshotId: string, tx: DatabaseTransaction) {
-    return tx.outboxEvent.updateMany({
-      where: {
-        aggregateId: conversationId,
-        eventType: "chat.snapshot.revoked",
-        payload: { path: ["snapshotId"], equals: snapshotId },
-      },
-      data: { status: "PROCESSED", processedAt: new Date() },
-    });
   }
 }

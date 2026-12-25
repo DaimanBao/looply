@@ -1,6 +1,7 @@
+import { PRICE_PATTERN } from '../../../shared/validation/format';
 import type { ListingType, RentalUnit } from './listing.models';
 
-export type ListingSort = 'NEWEST' | 'OLDEST' | 'PRICE_ASC' | 'PRICE_DESC' | 'RANDOM';
+type ListingSort = 'NEWEST' | 'OLDEST' | 'PRICE_ASC' | 'PRICE_DESC' | 'RANDOM';
 export interface DiscoveryFilters {
   tab: 'nearby' | 'national';
   q: string;
@@ -78,7 +79,7 @@ function filterError(filters: DiscoveryFilters, sort: ListingSort): string {
   if (priced && filters.type === 'RENT' && !filters.rentalUnit)
     return 'Chọn ngày hoặc tháng trước khi so sánh giá thuê.';
   for (const price of [filters.minPrice, filters.maxPrice]) {
-    if (price && !/^[1-9][0-9]{0,14}$/.test(price))
+    if (price && !PRICE_PATTERN.test(price))
       return 'Giá phải là số nguyên VNĐ từ 1 đến 999999999999999.';
   }
   if (filters.minPrice && filters.maxPrice && BigInt(filters.minPrice) > BigInt(filters.maxPrice))

@@ -60,7 +60,16 @@ class BrowserPage {
   async wait(expression, label, timeout = 15000) {
     const until = Date.now() + timeout;
     while (Date.now() < until) {
-      if (await this.evaluate(expression)) return;
+      try {
+        if (await this.evaluate(expression)) return;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '';
+        const retryable =
+          message === 'Browser evaluation failed' ||
+          message.includes('Execution context was destroyed') ||
+          message.includes('Cannot find context');
+        if (!retryable) throw error;
+      }
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
     throw new Error(`UI timeout: ${label}`);
