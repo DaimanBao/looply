@@ -1,4 +1,15 @@
-import { record } from '../../../core/http/api.decode';
+import {
+  boolean,
+  choice,
+  date,
+  integer,
+  nullable,
+  nullableText,
+  price,
+  record,
+  text,
+  uuid,
+} from '../../../core/http/api.decode';
 import type { Province, PublicProfile } from '../../../core/http/api.models';
 import type {
   ListingDetail,
@@ -9,66 +20,38 @@ import type {
   ListingSuggestion,
 } from '../models/listing.models';
 
+const invalidMessage = 'Phản hồi bài đăng không hợp lệ.';
+
 /** Từ chối response sai định dạng mà không tiết lộ nội dung vào UI. */
 function invalid(): never {
-  throw new Error('Phản hồi bài đăng không hợp lệ.');
-}
-/** Đọc chuỗi bắt buộc tại ranh giới JSON không tin cậy. */
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : invalid();
-}
-/** Đọc chuỗi nullable theo contract, không âm thầm ép giá trị thiếu. */
-function nullableText(value: unknown): string | null {
-  return value === null ? null : text(value);
-}
-/** Đọc boolean mà không ép theo truthiness. */
-function bool(value: unknown): boolean {
-  return typeof value === 'boolean' ? value : invalid();
-}
-/** Chỉ chấp nhận metadata số nguyên có giới hạn. */
-function integer(value: unknown, min: number, max = 2147483647): number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
-    ? value
-    : invalid();
-}
-/** Giới hạn định danh là UUID tài nguyên trước khi tạo URL phân phối. */
-function uuid(value: unknown): string {
-  const id = text(value);
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
-    ? id
-    : invalid();
-}
-/** Kiểm tra ngày trước khi pipe template nhận dữ liệu. */
-function date(value: unknown): string {
-  const result = text(value);
-  return Number.isFinite(Date.parse(result)) ? result : invalid();
+  throw new Error(invalidMessage);
 }
 /** Đọc projection Province do server quản lý. */
 function province(value: unknown): Province {
   const row = record(value);
-  return { code: text(row['code']), name: text(row['name']) };
+  return { code: text(row['code'], invalidMessage), name: text(row['name'], invalidMessage) };
 }
 /** Chỉ giữ trường chủ sở hữu công khai; khóa response riêng thừa không vào view model. */
 function owner(value: unknown): PublicProfile {
   const row = record(value);
   return {
-    id: uuid(row['id']),
-    username: nullableText(row['username']),
-    displayName: text(row['displayName']),
-    bio: nullableText(row['bio']),
+    id: uuid(row['id'], invalidMessage),
+    username: nullableText(row['username'], invalidMessage),
+    displayName: text(row['displayName'], invalidMessage),
+    bio: nullableText(row['bio'], invalidMessage),
     province: row['province'] === null ? null : province(row['province']),
-    avatarUrl: nullableText(row['avatarUrl']),
-    followers: integer(row['followers'], 0),
-    following: integer(row['following'], 0),
+    avatarUrl: nullableText(row['avatarUrl'], invalidMessage),
+    followers: integer(row['followers'], { min: 0, message: invalidMessage }),
+    following: integer(row['following'], { min: 0, message: invalidMessage }),
   };
 }
 /** Kiểm tra media phân biệt theo loại và bảo đảm đường dẫn phân phối thuộc đúng Listing này. */
 function media(value: unknown, listingId: string): ListingMedia {
   const row = record(value);
-  const id = uuid(row['id']);
-  const deliveryPath = text(row['deliveryPath']);
+  const id = uuid(row['id'], invalidMessage);
+  const deliveryPath = text(row['deliveryPath'], invalidMessage);
   if (deliveryPath !== `/api/listings/${listingId}/media/${id}`) invalid();
-  const sizeBytes = text(row['sizeBytes']);
+  const sizeBytes = text(row['sizeBytes'], invalidMessage);
   if (!/^[1-9][0-9]*$/.test(sizeBytes)) invalid();
   if (
     row['type'] === 'IMAGE' &&
@@ -82,8 +65,8 @@ function media(value: unknown, listingId: string): ListingMedia {
       type: 'IMAGE',
       mimeType: 'image/webp',
       durationSeconds: null,
-      position: integer(row['position'], 0, 4),
-      isCover: bool(row['isCover']),
+      position: integer(row['position'], { min: 0, max: 4, message: invalidMessage }),
+      isCover: boolean(row['isCover'], invalidMessage),
     };
   }
   if (
@@ -100,7 +83,11 @@ function media(value: unknown, listingId: string): ListingMedia {
       mimeType: row['mimeType'],
       position: null,
       isCover: false,
-      durationSeconds: integer(row['durationSeconds'], 1, 180),
+      durationSeconds: integer(row['durationSeconds'], {
+        min: 1,
+        max: 180,
+        message: invalidMessage,
+      }),
     };
   }
   return invalid();
@@ -108,33 +95,30 @@ function media(value: unknown, listingId: string): ListingMedia {
 /** Giải mã projection chung và thực thi bất biến tiền tệ SALE/RENT/EXCHANGE. */
 function item(value: unknown): ListingItem {
   const row = record(value);
-  const id = uuid(row['id']);
-  const type = row['type'];
-  const status = row['status'];
-  const price = nullableText(row['price']);
-  const rentalUnit = row['rentalUnit'];
-  if (rentalUnit !== null && rentalUnit !== 'DAY' && rentalUnit !== 'MONTH') invalid();
-  if (type !== 'SALE' && type !== 'RENT' && type !== 'EXCHANGE') invalid();
-  if (status !== 'ACTIVE' && status !== 'HIDDEN' && status !== 'DELETED') invalid();
-  if (type === 'EXCHANGE' ? price !== null : price === null || !/^[1-9][0-9]{0,14}$/.test(price))
-    invalid();
-  if (type === 'RENT' ? rentalUnit !== 'DAY' && rentalUnit !== 'MONTH' : rentalUnit !== null)
-    invalid();
+  const id = uuid(row['id'], invalidMessage);
+  const type = choice(row['type'], ['SALE', 'RENT', 'EXCHANGE'], invalidMessage);
+  const status = choice(row['status'], ['ACTIVE', 'HIDDEN', 'DELETED'], invalidMessage);
+  const priceValue = price(row['price'], invalidMessage);
+  const rentalUnit = nullable(row['rentalUnit'], (value) =>
+    choice(value, ['DAY', 'MONTH'], invalidMessage),
+  );
+  if (type === 'EXCHANGE' ? priceValue !== null : priceValue === null) invalid();
+  if (type === 'RENT' ? rentalUnit === null : rentalUnit !== null) invalid();
   const cover = media(row['cover'], id);
   if (cover.type !== 'IMAGE' || !cover.isCover) invalid();
   return {
     id,
     type,
     status,
-    price,
+    price: priceValue,
     rentalUnit,
-    title: text(row['title']),
+    title: text(row['title'], invalidMessage),
     cover,
     province: province(row['province']),
     owner: owner(row['owner']),
-    isFollowed: bool(row['isFollowed']),
-    createdAt: date(row['createdAt']),
-    updatedAt: date(row['updatedAt']),
+    isFollowed: boolean(row['isFollowed'], invalidMessage),
+    createdAt: date(row['createdAt'], invalidMessage),
+    updatedAt: date(row['updatedAt'], invalidMessage),
   };
 }
 /** Kiểm tra projection/cursor; danh sách riêng chỉ nhận ACTIVE/HIDDEN của đúng chủ. */
@@ -150,7 +134,7 @@ export function decodeListingPage(value: unknown, ownerId?: string): ListingPage
     )
   )
     invalid();
-  const nextCursor = nullableText(record(row['pagination'])['nextCursor']);
+  const nextCursor = nullableText(record(row['pagination'])['nextCursor'], invalidMessage);
   if (nextCursor !== null && !/^[A-Za-z0-9_-]{1,2048}$/.test(nextCursor)) invalid();
   return { data, pagination: { nextCursor } };
 }
@@ -170,17 +154,17 @@ export function decodeListingDetail(value: unknown): ListingDetail {
     !images.some((image) => image.id === listing.cover.id && image.isCover)
   )
     invalid();
-  const contactPhone = nullableText(row['contactPhone']);
+  const contactPhone = nullableText(row['contactPhone'], invalidMessage);
   if (contactPhone !== null && !/^\+[1-9][0-9]{7,14}$/.test(contactPhone)) invalid();
   return {
     ...listing,
-    description: text(row['description']),
+    description: text(row['description'], invalidMessage),
     contactPhone,
     media: assets,
-    version: integer(row['version'], 1),
-    activeCycle: integer(row['activeCycle'], 1),
-    hasConversations: bool(row['hasConversations']),
-    hasAcceptedProposal: bool(row['hasAcceptedProposal']),
+    version: integer(row['version'], { min: 1, message: invalidMessage }),
+    activeCycle: integer(row['activeCycle'], { min: 1, message: invalidMessage }),
+    hasConversations: boolean(row['hasConversations'], invalidMessage),
+    hasAcceptedProposal: boolean(row['hasAcceptedProposal'], invalidMessage),
   };
 }
 /** Chỉ đọc gợi ý tiêu đề từ server, không triển khai tìm khớp local. */
@@ -189,6 +173,9 @@ export function decodeSuggestions(value: unknown): ListingSuggestion[] {
   if (!Array.isArray(rows) || rows.length > 8) invalid();
   return rows.map((value) => {
     const row = record(value);
-    return { id: uuid(row['id']), title: text(row['title']) };
+    return {
+      id: uuid(row['id'], invalidMessage),
+      title: text(row['title'], invalidMessage),
+    };
   });
 }

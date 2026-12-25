@@ -1,7 +1,8 @@
 import { z } from "zod";
-import type { PrismaClient, Prisma } from "../../generated/prisma/client";
+import { Prisma, type PrismaClient } from "../../generated/prisma/client";
 import type { DatabaseTransaction } from "../../shared/database/prisma";
 import { visibleUserWhere } from "../user";
+import { OutboxConsumerRepository } from "../../jobs/outbox-consumer.repository";
 
 const claimedEvent = z.object({
   id: z.uuid(),
@@ -24,20 +25,22 @@ export type NotificationIntent = {
 };
 
 export class NotificationOutboxRepository {
+  private readonly consumer: OutboxConsumerRepository;
+
   /** Chỉ sở hữu ba loại sự kiện Notification, không tranh job account/media/retention. */
-  constructor(readonly db: PrismaClient) {}
+  constructor(readonly db: PrismaClient) {
+    this.consumer = new OutboxConsumerRepository(db, {
+      eventTypes: ["chat.message.created", "chat.proposal.resolved", "listing.updated"],
+      consumerName: "notification",
+      returning: Prisma.sql`id,"eventType","aggregateId",payload,attempts,"createdAt"`,
+      retryCode: "NOTIFICATION_RETRY",
+    });
+  }
 
   /** SKIP LOCKED và attempts cấp lease độc lập, worker chết được nhận lại sau timeout. */
   async claim(): Promise<NotificationEvent | null> {
-    const rows = await this.db.$queryRaw<unknown[]>`
-      UPDATE outbox_events SET status='PROCESSING',attempts=attempts+1,"lockedUntil"=NOW()+INTERVAL '2 minutes'
-      WHERE id IN (SELECT id FROM outbox_events
-        WHERE "eventType" IN ('chat.message.created','chat.proposal.resolved','listing.updated')
-        AND ((status IN ('PENDING','FAILED') AND ("nextRetryAt" IS NULL OR "nextRetryAt"<=NOW()))
-          OR (status='PROCESSING' AND "lockedUntil"<NOW()))
-        ORDER BY "createdAt",id FOR UPDATE SKIP LOCKED LIMIT 1)
-      RETURNING id,"eventType","aggregateId",payload,attempts,"createdAt"`;
-    return rows.length ? claimedEvent.parse(rows[0]) : null;
+    const row = await this.consumer.claim();
+    return row ? claimedEvent.parse(row) : null;
   }
 
   /** Tra chủ Listing cho event edit, không đọc profile hoặc nội dung bài đăng. */
@@ -184,32 +187,11 @@ export class NotificationOutboxRepository {
 
   /** Biên nhận và hoàn tất outbox cùng transaction Notification; fencing thất bại buộc rollback. */
   async complete(event: NotificationEvent, tx: DatabaseTransaction): Promise<void> {
-    const done = await tx.outboxEvent.updateMany({
-      where: { id: event.id, status: "PROCESSING", attempts: event.attempts },
-      data: { status: "PROCESSED", processedAt: new Date(), lockedUntil: null, lastError: null },
-    });
-    if (done.count !== 1) throw new Error("Notification lease superseded");
-    await tx.processedEvent.upsert({
-      where: { consumerName_eventId: { consumerName: "notification", eventId: event.id } },
-      create: { consumerName: "notification", eventId: event.id },
-      update: {},
-    });
+    await this.consumer.complete(event, tx, "Notification lease superseded");
   }
 
   /** Retry bền vững không log payload, credentials hoặc exception từ database. */
   async fail(event: NotificationEvent): Promise<Date | null> {
-    const nextRetryAt = new Date(
-      Date.now() + Math.min(3600, 2 ** Math.min(12, event.attempts)) * 1000,
-    );
-    const result = await this.db.outboxEvent.updateMany({
-      where: { id: event.id, status: "PROCESSING", attempts: event.attempts },
-      data: {
-        status: "FAILED",
-        lockedUntil: null,
-        lastError: "NOTIFICATION_RETRY",
-        nextRetryAt,
-      },
-    });
-    return result.count === 1 ? nextRetryAt : null;
+    return this.consumer.fail(event);
   }
 }
