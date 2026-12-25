@@ -1,19 +1,19 @@
-# FUNCTIONAL REQUIREMENTS — Checklist tiến độ Looply (Đồ án 1)
+# FUNCTIONAL REQUIREMENTS — Looply Progress Checklist (Academic Phase 1)
 
-**Mục đích:** Nguồn duy nhất theo dõi tiến độ **toàn bộ chức năng Đồ án 1**. AI đọc file này trước để biết chức năng cần triển khai; chỉ mở file module khi cần chi tiết nghiệp vụ. **Không giới hạn ở MVP.**
+**Purpose:** Single source tracking progress across **all Academic Phase 1 features**. Read first to identify features; open module file only for business details. **Not limited to MVP.**
 
-## Quy tắc cập nhật
+## Update Rules
 
-- `[ ]` = **chưa được xác nhận hoàn thành** (có thể chưa làm, đang làm hoặc chưa kiểm thử đủ); `[x]` = **đã triển khai, kiểm thử đạt và review đạt**.
-- **Không suy đoán tiến độ từ tài liệu yêu cầu.** Đối chiếu mã nguồn, contract, kiểm thử và review; ghi phần đã có và phần còn thiếu ở cột trạng thái. Có API hoặc demo bằng fake provider không đồng nghĩa toàn chức năng đã hoàn thành.
-- Chỉ chuyển `[ ]` → `[x]` sau khi chức năng đáp ứng yêu cầu trong module, chạy kiểm thử liên quan thành công và không còn lỗi chặn. Nếu phát hiện hồi quy, chuyển lại `[ ]`.
-- Sau mỗi giai đoạn hoàn thành, AI cập nhật đúng ô checklist và ghi bằng chứng ngắn trong báo cáo công việc/PR (test đã chạy, kết quả). Không sao chép tiến độ sang từng module.
-- Mã chức năng là định danh ổn định; khi thay đổi yêu cầu phải cập nhật module tương ứng **trước**, rồi mới sửa danh mục/checklist ở đây. Không tự thêm/bớt nghiệp vụ.
-- Quy trình: [`DEVELOPMENT_WORKFLOW.md`](../workflows/DEVELOPMENT_WORKFLOW.md); chi tiết yêu cầu: [`modules/`](modules/).
+- `[ ]` = **not confirmed complete** (unstarted, in progress, or insufficiently tested); `[x]` = **implemented, tests passed, review passed**.
+- **Never infer progress from requirements docs.** Compare source, contract, tests, review; record what exists/missing in status column. API or fake-provider demo ≠ full feature complete.
+- Change `[ ]` → `[x]` only after feature meets module requirements, relevant tests pass, no blocking defect. On regression, revert to `[ ]`.
+- After each completed phase, update correct checklist cells + record brief evidence in work report/PR (tests run/results). Never copy progress into module files.
+- Feature codes are stable identifiers; if requirements change, update owning module first, then inventory/checklist. Never add/remove business behavior independently.
+- Workflow: [DEVELOPMENT_WORKFLOW.md](../workflows/DEVELOPMENT_WORKFLOW.md); detailed requirements: [modules/](modules/).
 
-## Tổng quan
+## Overview
 
-| Nhóm | Tổng số | Đã xác nhận hoàn thành |
+| Group | Total | Confirmed complete |
 |---|---:|---:|
 | AUTH | 16 | 7 |
 | USER | 17 | 13 |
@@ -22,195 +22,183 @@
 | CHAT | 17 | 17 |
 | NOTIFICATION | 10 | 10 |
 | REMINDER | 7 | 7 |
-| **Tổng** | **96** | **70** |
+| **Total** | **96** | **70** |
 
-> Cập nhật cột tổng quan đồng thời với các ô checklist bên dưới; không tự đánh dấu hoàn thành khi chưa có bằng chứng.
+> Update overview counts together with checklist cells; never mark items complete without evidence.
 
-**Đối chiếu ngày 13/11/2026:** mã nguồn tại `8477d6c` (sau PR #25). Backend/Frontend tại commit này không khác `36596d0`, đã có CI đạt. `[ ]` không có nghĩa chưa viết code: các luồng OTP nội bộ đã demo được bằng fake SMS/email nhưng chưa nghiệm thu gửi thực tế; những chức năng thiếu UI hoặc liên thông module vẫn chưa đánh dấu hoàn thành. Các ô `[x]` phản ánh phạm vi chức năng đã kiểm chứng, không xác nhận toàn hệ thống sẵn sàng production.
+**Review dated 13/11/2026:** source `8477d6c` (after PR #25). Backend/Frontend didn't differ from `36596d0` (passing CI). `[ ]` doesn't mean no code exists: local OTP flows demoed with fake SMS/email but real sending not accepted; features missing UI/module integration remain unchecked. `[x]` reflects verified feature scope, not production readiness of whole system.
 
-Bổ sung Phase 5C: ba mã LISTING-010/011/012 đã kiểm chứng/review trong nhiệm vụ này. Mô tả Listing/Media cập nhật theo Phase 5B đã merge; không tự đánh dấu hoàn thành các mã ngoài phạm vi kiểm chứng Phase 5C.
+Phase 5C update: codes LISTING-010/011/012 verified/reviewed; Listing/Media descriptions updated for merged Phase 5B; never mark codes outside Phase 5C verification complete.
 
-## AUTH — 16 chức năng
+## AUTH — 16 Features
 
-Chi tiết: [`AUTH_REQUIREMENTS.md`](modules/AUTH_REQUIREMENTS.md)
+Details: [`AUTH_REQUIREMENTS.md`](modules/AUTH_REQUIREMENTS.md)
 
-| Xong | Mã | Chức năng | Trạng thái thực tế / phần còn thiếu |
+| Done | ID | Feature | Actual status / remaining work |
 |---|---|---|---|
-| [ ] | `AUTH-001` | Đăng ký nội bộ | Đã có API/UI và E2E đăng ký; SMS đang fake, chưa nghiệm thu gửi thật. |
-| [ ] | `AUTH-002` | OTP đăng ký | OTP Redis/TTL/attempts/cooldown đã kiểm chứng; chưa có SMS thật. |
-| [x] | `AUTH-003` | Đăng nhập username/password | Đã có API/UI, xác minh hash và kiểm thử đăng nhập. |
-| [ ] | `AUTH-004` | Đăng nhập phone/OTP | Đã có API/UI và kiểm thử phone OTP với fake SMS; chưa gửi thật. |
-| [ ] | `AUTH-005` | Đăng nhập Google | Có Backend và test verifier; chưa có Google UI/client thật đã nghiệm thu. |
-| [x] | `AUTH-006` | Tạo phiên | Đã cấp phiên server, Access Token/HttpOnly refresh cookie; kiểm thử nhiều phiên. |
-| [x] | `AUTH-007` | Làm mới phiên | Đã có rotation nguyên tử, single-flight và kiểm thử race/revocation. |
-| [x] | `AUTH-008` | Đăng xuất | Đã có UI/API thu hồi phiên, cookie và kiểm thử đăng xuất. |
-| [ ] | `AUTH-009` | Xác minh đổi số điện thoại | Đã có API/UI, re-auth và OTP số mới; SMS thật chưa nghiệm thu. |
-| [ ] | `AUTH-010` | Xác minh thêm/đổi email | Đã có API/UI, ownership nguyên tử và OTP email mới; email thật chưa nghiệm thu. |
-| [x] | `AUTH-011` | Xác thực request | Đã kiểm tra JWT/phiên server, guard/interceptor và kiểm thử thu hồi quyền. |
-| [x] | `AUTH-012` | Đổi mật khẩu | Đã có UI/API, breach check, proof một lần và thu hồi phiên khác; kiểm thử đạt. |
-| [ ] | `AUTH-013` | Khôi phục mật khẩu | Đã có UI/API, chống dò tài khoản và thu hồi mọi phiên; OTP vẫn dùng fake provider. |
-| [ ] | `AUTH-014` | Liên kết Google | Có Backend/proof và test chống auto-merge; chưa có UI/tích hợp Google thật. |
-| [ ] | `AUTH-015` | Xác thực lại thao tác nhạy cảm | Password/phone OTP dùng được trên UI; Google chỉ Backend/test, OTP thật chưa nghiệm thu. |
-| [x] | `AUTH-016` | Quản lý phiên đăng nhập | Đã có danh sách phiên, thu hồi phiên của mình và kiểm thử chống truy cập phiên người khác. |
+| [ ] | `AUTH-001` | Local registration | Registration API/UI + E2E exist; SMS fake, real sending not accepted. |
+| [ ] | `AUTH-002` | Registration OTP | Redis/TTL/attempts/cooldown verified; no real SMS yet. |
+| [x] | `AUTH-003` | Username/password sign-in | API/UI, hash verification, sign-in tests exist. |
+| [ ] | `AUTH-004` | Phone/OTP sign-in | API/UI + phone OTP tests with fake SMS; no real sending. |
+| [ ] | `AUTH-005` | Google sign-in | Backend + verifier test; real Google UI/client not accepted. |
+| [x] | `AUTH-006` | Create session | Server session, Access Token/HttpOnly refresh cookie, multi-session tests exist. |
+| [x] | `AUTH-007` | Refresh session | Atomic rotation, single-flight, race/revocation tests exist. |
+| [x] | `AUTH-008` | Sign out | UI/API revoke session + cookie; sign-out tests exist. |
+| [ ] | `AUTH-009` | Verify phone change | API/UI, re-auth, new-phone OTP; real SMS not accepted. |
+| [ ] | `AUTH-010` | Verify add/change email | API/UI, atomic ownership, new-email OTP; real email not accepted. |
+| [x] | `AUTH-011` | Authenticate request | JWT/server session, guard/interceptor, access-revocation tests verified. |
+| [x] | `AUTH-012` | Change password | UI/API, breach check, one-time proof, other-session revocation, passing tests exist. |
+| [ ] | `AUTH-013` | Recover password | UI/API, account-enumeration protection, all-session revocation; OTP still fake provider. |
+| [ ] | `AUTH-014` | Link Google | Backend/proof + anti-auto-merge test; no UI/real Google integration. |
+| [ ] | `AUTH-015` | Re-authenticate sensitive action | Password/phone OTP in UI; Google Backend/test only, real OTP not accepted. |
+| [x] | `AUTH-016` | Manage sessions | Own-session list/revocation + tests against accessing another user's session. |
 
+## USER — 17 Features
 
-## USER — 17 chức năng
+Details: [`USER_REQUIREMENTS.md`](modules/USER_REQUIREMENTS.md)
 
-Chi tiết: [`USER_REQUIREMENTS.md`](modules/USER_REQUIREMENTS.md)
-
-| Xong | Mã | Chức năng | Trạng thái thực tế / phần còn thiếu |
+| Done | ID | Feature | Actual status / remaining work |
 |---|---|---|---|
-| [x] | `USER-001` | Xem hồ sơ cá nhân | Đã có owner API/UI, phân tách dữ liệu riêng và kiểm thử cache theo danh tính. |
-| [ ] | `USER-002` | Xem hồ sơ người khác | Đã có hồ sơ công khai và quan hệ trên UI; còn thiếu danh sách Listing trên Profile. |
-| [x] | `USER-003` | Chỉnh sửa hồ sơ | Đã có form/API sửa tên, bio, tỉnh; kiểm thử quyền và validation. |
-| [x] | `USER-004` | Cập nhật avatar | Đã có UI/API, decode ảnh thật, storage local và kiểm thử thay avatar an toàn. |
-| [x] | `USER-005` | Xóa avatar | Đã có UI/API xóa avatar, fallback mặc định và cleanup sau commit. |
-| [x] | `USER-006` | Follow | Đã có UI/API; kiểm thử idempotency, cấm tự follow và race với Block. |
-| [x] | `USER-007` | Unfollow | Đã có xác nhận UI, API idempotent và kiểm thử quan hệ. |
-| [x] | `USER-008` | Xem Followers | Đã có số lượng trên Profile, danh sách phân trang và liên kết hồ sơ. |
-| [x] | `USER-009` | Xem Following | Đã có số lượng trên Profile, danh sách phân trang và liên kết hồ sơ. |
-| [x] | `USER-010` | Block | UI/API và ẩn Profile/Listing đã có; Chat đã kiểm chứng Block/Unblock qua User API thật, chặn gửi hai chiều nhưng giữ lịch sử. |
-| [x] | `USER-011` | Unblock | Đã có xác nhận UI/API bỏ Block của mình; kiểm thử không tự khôi phục Follow. |
-| [x] | `USER-012` | Danh sách đã chặn | Đã có danh sách riêng, phân trang và thao tác bỏ chặn có xác nhận. |
-| [ ] | `USER-013` | Thêm/thay đổi email | Form/API và re-auth/OTP đã có; email provider thật chưa nghiệm thu. |
-| [ ] | `USER-014` | Thay đổi số điện thoại | Form/API và re-auth/OTP đã có; SMS provider thật chưa nghiệm thu. |
-| [x] | `USER-015` | Đổi username | Đã có UI/API, mốc lần đổi đầu/30 ngày và kiểm thử chống cập nhật đồng thời. |
-| [ ] | `USER-016` | Vòng đời xóa tài khoản | UI yêu cầu/hủy và worker cleanup đã kiểm thử; backup/restore/retention độc lập chưa triển khai. |
-| [x] | `USER-017` | Danh mục tỉnh/thành phố | Đã có catalog PostgreSQL 34 tỉnh, API, seed idempotent và UI chọn tỉnh. |
+| [x] | `USER-001` | View own profile | Owner API/UI, private-data separation, identity-scoped cache tests exist. |
+| [ ] | `USER-002` | View another profile | Public profile + UI relationships exist; Profile Listing list missing. |
+| [x] | `USER-003` | Edit profile | Name, bio, province form/API + authorization/validation tests exist. |
+| [x] | `USER-004` | Update avatar | UI/API, real image decoding, local storage, safe avatar replacement tests. |
+| [x] | `USER-005` | Delete avatar | UI/API deletion, default fallback, post-commit cleanup. |
+| [x] | `USER-006` | Follow | UI/API; idempotency, no self-follow, Block race tests. |
+| [x] | `USER-007` | Unfollow | UI confirmation, idempotent API, relationship tests. |
+| [x] | `USER-008` | View Followers | Profile count, paginated list, profile links. |
+| [x] | `USER-009` | View Following | Profile count, paginated list, profile links. |
+| [x] | `USER-010` | Block | UI/API + Profile/Listing hiding; Chat verified Block/Unblock via real User API, blocking sends both ways while preserving history. |
+| [x] | `USER-011` | Unblock | UI/API confirmation removing own Block; test confirms Follow not auto-restored. |
+| [x] | `USER-012` | Block list | Private paginated list + confirmed unblock action. |
+| [ ] | `USER-013` | Add/change email | Form/API + re-auth/OTP; real email provider not accepted. |
+| [ ] | `USER-014` | Change phone | Form/API + re-auth/OTP; real SMS provider not accepted. |
+| [x] | `USER-015` | Change username | UI/API, first-change/30-day timing, concurrent-update tests. |
+| [ ] | `USER-016` | Account deletion lifecycle | UI request/cancel + cleanup worker tested; independent backup/restore/retention not implemented. |
+| [x] | `USER-017` | Province/city catalog | PostgreSQL catalog of 34 provinces, API, idempotent seed, province selector UI. |
 
+## LISTING — 19 Features
 
-## LISTING — 19 chức năng
+Details: [`LISTING_REQUIREMENTS.md`](modules/LISTING_REQUIREMENTS.md)
 
-Chi tiết: [`LISTING_REQUIREMENTS.md`](modules/LISTING_REQUIREMENTS.md)
+Backend implements CRUD/management, Search/Suggestions/Filters/Sorting/keyset pagination, two Home Feeds, Follow/Unfollow/Followed Listings, image/video upload/delivery. Angular public discovery Phase 5A passed [Final Review PR #24](https://github.com/DaimanBao/looply-rebuild/pull/24), incl. reload-detail/video regression fix after token rotation; no separate review remains. Angular Listing/Media management Phase 5B merged via PR #26. Follow/Unfollow/followed list + Discovery/Detail/Auth/My Listings integration verified Phase 5C per [Frontend README](../../frontend/README.md#follow-listing-và-tích-hợp--phase-5c). Chat integrated Listing Detail, accept, reopen/activeCycle; Notification Outbox processes Listing edit notifications for eligible participants. Backend evidence: [Integration tests](../archive/INTEGRATION_TESTS.md).
 
-Backend đã triển khai CRUD/management, Search/Suggestions/Filters/Sorting/keyset pagination, hai Home Feed, Follow/Unfollow/Followed Listings và upload/delivery ảnh/video. Angular public discovery Phase 5A đã qua [Final Review PR #24](https://github.com/DaimanBao/looply-rebuild/pull/24), gồm sửa hồi quy tải lại detail/video khi token rotation; không còn chờ review riêng. Angular quản lý Listing/Media Phase 5B đã merge qua PR #26. Follow/Unfollow/danh sách theo dõi và tích hợp Discovery/Detail/Auth/My Listings được kiểm chứng ở Phase 5C theo [Frontend README](../../frontend/README.md#follow-listing-và-tích-hợp--phase-5c). Chat đã tích hợp Listing Detail, accept và reopen/activeCycle; Notification Outbox đã xử lý thông báo chỉnh sửa Listing cho người tham gia đủ điều kiện. Bằng chứng Backend tại [Integration tests](../database/INTEGRATION_TESTS.md).
-
-| Xong | Mã | Chức năng | Trạng thái thực tế / phần còn thiếu |
+| Done | ID | Feature | Actual status / remaining work |
 |---|---|---|---|
-| [ ] | `LISTING-001` | Tạo bài đăng | API/UI SALE/RENT/EXCHANGE và atomic media đã có ở Phase 5B; xem bằng chứng/giới hạn Frontend README. |
-| [ ] | `LISTING-002` | Chỉnh sửa bài đăng | Đã có editor/version/confirmation. Notification consumer xử lý sự kiện chỉnh sửa Listing theo điều kiện nhận trong module Notification. |
-| [ ] | `LISTING-003` | Xóa bài đăng | Đã có UI xác nhận/xóa mềm, expectedVersion và Chrome E2E Phase 5B; chưa đối chiếu lại toàn checklist mã này ở Phase 5C. |
-| [ ] | `LISTING-004` | Quản lý bài đăng cá nhân | Đã có My Listings/filter/cursor ở Phase 5B; Phase 5C thêm điều hướng đến danh sách theo dõi. |
-| [x] | `LISTING-005` | Xem danh sách công khai | Đã có API/UI công khai, lọc visibility/Block/lifecycle và kiểm thử guest. |
-| [x] | `LISTING-006` | Xem chi tiết bài đăng | API/UI/gallery/owner/Follow và hành động Chat đã có; targeted Detail/Profile và Chrome guest/login/mở Chat PASS. |
-| [x] | `LISTING-007` | Ẩn bài đăng | UI/version/ownership/E2E ẩn Phase 5B; accept SALE/EXCHANGE ẩn nguyên tử, RENT giữ ACTIVE đã kiểm chứng. |
-| [x] | `LISTING-008` | Hiển thị lại | UI xác nhận reopen/version/cycle Phase 5B; Chat integration kiểm chứng tiếp tục pending và acceptedCycle mới sau reopen. |
-| [x] | `LISTING-009` | Cập nhật trạng thái theo giao dịch | Accept SALE/RENT/EXCHANGE, concurrent accepts, rollback và bảo toàn lịch sử đã kiểm chứng qua PostgreSQL/Chrome. |
-| [x] | `LISTING-010` | Theo dõi bài đăng | API/UI Discovery/Detail, chặn self/guest/nhấn lặp, stale response và Chrome E2E Phase 5C đạt. |
-| [x] | `LISTING-011` | Bỏ theo dõi | API/UI Unfollow idempotent, trạng thái chung và Chrome E2E Phase 5C đạt; không phát notification. |
-| [x] | `LISTING-012` | Xem bài đã theo dõi | Trang riêng ACTIVE, cursor/dedup/retry/reset theo danh tính và kiểm thử Phase 5C đạt. |
-| [x] | `LISTING-013` | Tìm kiếm | Đã có API/UI tìm tiêu đề tiếng Việt có/không dấu, kiểm thử query/cancellation. |
-| [x] | `LISTING-014` | Gợi ý tìm kiếm | Đã có API/UI suggestions, debounce 300 ms và kiểm thử response cũ. |
-| [x] | `LISTING-015` | Lọc bài đăng | Đã có API/UI lọc loại, tỉnh, giá/đơn vị và thời gian; kiểm thử tổ hợp hợp lệ/sai. |
-| [x] | `LISTING-016` | Sắp xếp | Đã có API/UI sort thời gian/giá và ràng buộc không trộn loại/đơn vị thuê. |
-| [x] | `LISTING-017` | Feed gần bạn | Đã có API/UI Nearby chọn tỉnh tường minh; kiểm thử quyền và đổi bộ lọc. |
-| [x] | `LISTING-018` | Feed toàn quốc | Đã có API/UI National random seed/cursor; kiểm thử thứ tự và chống trùng. |
-| [x] | `LISTING-019` | Infinite Scroll | Đã có 12 bài/lượt, observer/tải thêm, reset/dedup/retry và Chrome E2E 12→14 bài. |
+| [ ] | `LISTING-001` | Create Listing | SALE/RENT/EXCHANGE API/UI + atomic media exist Phase 5B; see Frontend README for evidence/limits. |
+| [ ] | `LISTING-002` | Edit Listing | Editor/version/confirmation exist. Notification consumer handles Listing edit events per recipient rules in Notification module. |
+| [ ] | `LISTING-003` | Delete Listing | Confirmation/soft-delete UI, expectedVersion, Chrome E2E exist Phase 5B; not fully rechecked Phase 5C. |
+| [ ] | `LISTING-004` | Manage own Listings | My Listings/filter/cursor exist Phase 5B; Phase 5C added navigation to followed list. |
+| [x] | `LISTING-005` | View public list | Public API/UI, visibility/Block/lifecycle filtering, guest tests. |
+| [x] | `LISTING-006` | View Listing detail | API/UI/gallery/owner/Follow/Chat action; targeted Detail/Profile + Chrome guest/sign-in/open Chat PASS. |
+| [x] | `LISTING-007` | Hide Listing | UI/version/ownership/Phase 5B hide E2E; atomic SALE/EXCHANGE accept hides + RENT stays ACTIVE verified. |
+| [x] | `LISTING-008` | Reopen Listing | Phase 5B UI confirmation/version/cycle; Chat integration verified pending continuation + new acceptedCycle after reopen. |
+| [x] | `LISTING-009` | Update status by transaction | SALE/RENT/EXCHANGE accept, concurrent accepts, rollback, history preservation verified via PostgreSQL/Chrome. |
+| [x] | `LISTING-010` | Follow Listing | Discovery/Detail API/UI, self/guest/repeated-click prevention, stale-response handling, Phase 5C Chrome E2E pass. |
+| [x] | `LISTING-011` | Unfollow Listing | Idempotent Unfollow API/UI, shared state, Phase 5C Chrome E2E pass; no notification emitted. |
+| [x] | `LISTING-012` | View followed Listings | Dedicated ACTIVE list, cursor/dedup/retry/identity reset, Phase 5C tests pass. |
+| [x] | `LISTING-013` | Search | API/UI search Vietnamese titles with/without diacritics; query/cancellation tests. |
+| [x] | `LISTING-014` | Search suggestions | API/UI suggestions, 300 ms debounce, stale-response tests. |
+| [x] | `LISTING-015` | Filter Listings | API/UI filters by type, province, price/unit, time; valid/invalid combinations tested. |
+| [x] | `LISTING-016` | Sort | API/UI time/price sorting + constraints preventing mixed types/rental units. |
+| [x] | `LISTING-017` | Nearby feed | API/UI Nearby with explicit province selection; permissions + filter changes tested. |
+| [x] | `LISTING-018` | National feed | API/UI National random seed/cursor; ordering + deduplication tested. |
+| [x] | `LISTING-019` | Infinite Scroll | 12 items/page, observer/load more, reset/dedup/retry, Chrome E2E 12→14 items. |
 
+## MEDIA — 10 Features
 
-## MEDIA — 10 chức năng
+Details: [`MEDIA_REQUIREMENTS.md`](modules/MEDIA_REQUIREMENTS.md)
 
-Chi tiết: [`MEDIA_REQUIREMENTS.md`](modules/MEDIA_REQUIREMENTS.md)
-
-| Xong | Mã | Chức năng | Trạng thái thực tế / phần còn thiếu |
+| Done | ID | Feature | Actual status / remaining work |
 |---|---|---|---|
-| [ ] | `MEDIA-001` | Tải ảnh lên | Đã có raw upload UI/preview/validation ảnh và Chrome E2E ở Phase 5B. |
-| [ ] | `MEDIA-002` | Tải video lên | Đã có upload video UI và Chrome E2E MP4 Phase 5B; chưa nghiệm thu WebM browser/video 100 MiB. |
-| [ ] | `MEDIA-003` | Xóa Media | Đã có bỏ media trong editor; detach nguyên tử sau lưu, hủy không ảnh hưởng ATTACHED (Phase 5B). |
-| [ ] | `MEDIA-004` | Thay thế Media | Đã có thay media qua bản nháp/atomic manifest, bảo toàn media cũ nếu lưu lỗi (Phase 5B). |
-| [ ] | `MEDIA-005` | Xem trước Media | Đã có preview Blob URL trước lưu, bỏ tệp và cảnh báo rời editor (Phase 5B). |
-| [x] | `MEDIA-006` | Xem Media | Đã có thumbnail Feed, ảnh detail, gallery và video controls không autoplay; test/UI E2E đạt trong phạm vi nêu dưới. |
-| [ ] | `MEDIA-007` | Chọn ảnh đại diện | Đã có UI chọn cover độc lập thứ tự và fallback sau bỏ cover; targeted tests Phase 5B. |
-| [ ] | `MEDIA-008` | Sắp xếp ảnh | Đã có UI sắp xếp ảnh, atomic manifest và targeted tests Phase 5B. |
-| [ ] | `MEDIA-009` | Kiểm tra Media | Đã có frontend MIME/bytes/duration sơ bộ và server kiểm tra nội dung thật; giới hạn nghiệm thu xem Phase 5B. |
-| [ ] | `MEDIA-010` | Xử lý Media lỗi | Đã có trạng thái tải/xử lý/lỗi/retry/cancel và TTL cleanup; không có phần trăm byte (Phase 5B). |
+| [ ] | `MEDIA-001` | Upload images | Raw upload UI/preview/image validation + Chrome E2E Phase 5B. |
+| [ ] | `MEDIA-002` | Upload video | Video upload UI + MP4 Chrome E2E Phase 5B; WebM browser/video 100 MiB not accepted. |
+| [ ] | `MEDIA-003` | Delete Media | Editor media removal exists; detach atomic after save, cancellation preserves ATTACHED (Phase 5B). |
+| [ ] | `MEDIA-004` | Replace Media | Draft/atomic manifest replacement exists; old media preserved if save fails (Phase 5B). |
+| [ ] | `MEDIA-005` | Preview Media | Blob URL preview before save, file removal, editor-leave warning (Phase 5B). |
+| [x] | `MEDIA-006` | View Media | Feed thumbnails, detail images, gallery, non-autoplay video controls; tests/UI E2E pass within scope below. |
+| [ ] | `MEDIA-007` | Select cover image | UI cover selection independent of order + fallback after removal; targeted Phase 5B tests. |
+| [ ] | `MEDIA-008` | Reorder images | Image reorder UI, atomic manifest, targeted Phase 5B tests. |
+| [ ] | `MEDIA-009` | Validate Media | Preliminary frontend MIME/bytes/duration checks + actual server content validation; see Phase 5B acceptance limits. |
+| [ ] | `MEDIA-010` | Handle Media errors | Uploading/processing/error/retry/cancel states + TTL cleanup; no byte percentage (Phase 5B). |
 
+## CHAT — 17 Features
 
-## CHAT — 17 chức năng
+Details: [`CHAT_REQUIREMENTS.md`](modules/CHAT_REQUIREMENTS.md)
 
-Chi tiết: [`CHAT_REQUIREMENTS.md`](modules/CHAT_REQUIREMENTS.md)
-
-| Xong | Mã | Chức năng |
+| Done | ID | Feature |
 |---|---|---|
-| [x] | `CHAT-001` | Tạo hội thoại theo Listing |
-| [x] | `CHAT-002` | Tạo hội thoại tự do |
-| [x] | `CHAT-003` | Danh sách hội thoại |
-| [x] | `CHAT-004` | Xem hội thoại |
-| [x] | `CHAT-005` | Xóa hội thoại |
-| [x] | `CHAT-006` | Gửi tin nhắn |
-| [x] | `CHAT-007` | Nhận tin nhắn |
-| [x] | `CHAT-008` | Trạng thái tin nhắn |
-| [x] | `CHAT-009` | Lịch sử tin nhắn |
-| [x] | `CHAT-010` | Liên hệ theo giá niêm yết |
-| [x] | `CHAT-011` | Đề xuất giá mới |
-| [x] | `CHAT-012` | Chấp nhận giao dịch |
-| [x] | `CHAT-013` | Từ chối đề xuất |
-| [x] | `CHAT-014` | Lịch sử đề xuất |
-| [x] | `CHAT-015` | Phân nhóm Inbox |
-| [x] | `CHAT-016` | Card thông tin Listing |
-| [x] | `CHAT-017` | Thông báo tin nhắn |
+| [x] | `CHAT-001` | Create Listing Conversation |
+| [x] | `CHAT-002` | Create direct Conversation |
+| [x] | `CHAT-003` | List Conversations |
+| [x] | `CHAT-004` | View Conversation |
+| [x] | `CHAT-005` | Delete Conversation |
+| [x] | `CHAT-006` | Send message |
+| [x] | `CHAT-007` | Receive message |
+| [x] | `CHAT-008` | Message status |
+| [x] | `CHAT-009` | Message history |
+| [x] | `CHAT-010` | Contact at listed price |
+| [x] | `CHAT-011` | Propose new price |
+| [x] | `CHAT-012` | Accept transaction |
+| [x] | `CHAT-013` | Reject proposal |
+| [x] | `CHAT-014` | Proposal history |
+| [x] | `CHAT-015` | Inbox grouping |
+| [x] | `CHAT-016` | Listing information card |
+| [x] | `CHAT-017` | Message notification |
 
-Đối chiếu Chat 20/11/2026: REST/Socket.IO, Angular Inbox/Conversation, ảnh và proposal/snapshot đã kiểm chứng bằng targeted tests + Chrome hai tài khoản. [Bằng chứng Chat](../database/INTEGRATION_TESTS.md#chat-module--20112026), [contract](../api/CHAT_DESIGN.md). `CHAT-017` hoàn tất trong nhiệm vụ Notification với grouping, presence, badge/toast và danh sách riêng; [bằng chứng Notification](../database/INTEGRATION_TESTS.md#notification-module--20112026). Không suy kết quả này thành nghiệm thu live S3, nhiều Backend process hoặc NFR p95.
+Chat review 20/11/2026: REST/Socket.IO, Angular Inbox/Conversation, images, proposal/snapshot passed targeted tests + Chrome with two accounts. [Chat evidence](../archive/INTEGRATION_TESTS.md#chat-module--20112026), [contract](../api/CHAT_DESIGN.md). `CHAT-017` completed in Notification task with grouping, presence, badge/toast, personal list; [Notification evidence](../archive/INTEGRATION_TESTS.md#notification-module--20112026). Not acceptance of live S3, multiple Backend processes, or p95 NFRs.
 
+## NOTIFICATION — 10 Features
 
-## NOTIFICATION — 10 chức năng
+Details: [`NOTIFICATION_REQUIREMENTS.md`](modules/NOTIFICATION_REQUIREMENTS.md)
 
-Chi tiết: [`NOTIFICATION_REQUIREMENTS.md`](modules/NOTIFICATION_REQUIREMENTS.md)
-
-| Xong | Mã | Chức năng |
+| Done | ID | Feature |
 |---|---|---|
-| [x] | `NOTI-001` | Thông báo tin nhắn mới |
-| [x] | `NOTI-002` | Thông báo chỉnh sửa Listing |
-| [x] | `NOTI-003` | Thông báo giao dịch |
-| [x] | `NOTI-004` | Danh sách thông báo |
-| [x] | `NOTI-005` | Số lượng chưa đọc |
-| [x] | `NOTI-006` | Thông báo nổi (toast) |
-| [x] | `NOTI-007` | Điều hướng |
-| [x] | `NOTI-008` | Đánh dấu đã đọc |
-| [x] | `NOTI-009` | Đánh dấu tất cả đã đọc |
-| [x] | `NOTI-010` | Xóa thông báo |
+| [x] | `NOTI-001` | New message notification |
+| [x] | `NOTI-002` | Listing edit notification |
+| [x] | `NOTI-003` | Transaction notification |
+| [x] | `NOTI-004` | Notification list |
+| [x] | `NOTI-005` | Unread count |
+| [x] | `NOTI-006` | Toast notification |
+| [x] | `NOTI-007` | Navigation |
+| [x] | `NOTI-008` | Mark as read |
+| [x] | `NOTI-009` | Mark all as read |
+| [x] | `NOTI-010` | Delete notification |
 
-Đối chiếu 20/11/2026 trên `feat/notification-module`: 14 integration Notification, 5 realtime,
-22 Angular Notification/Chat/App tests và 6 nhóm Chrome PASS; [kết quả/review](../database/INTEGRATION_TESTS.md#notification-module--20112026).
-Một Backend process, không preview/Web Push/email/SMS. Notification và Chat UI đã merge qua PR #29;
-CI PASS trên commit `6753e08`. Reminder được đối chiếu riêng bên dưới.
+Review 20/11/2026 on `feat/notification-module`: 14 Notification integration, 5 realtime, 22 Angular Notification/Chat/App tests + 6 Chrome groups PASS; [results/review](../archive/INTEGRATION_TESTS.md#notification-module--20112026). One Backend process; no preview/Web Push/email/SMS. Notification + Chat UI merged via PR #29; CI PASS commit `6753e08`. Reminder reviewed separately below.
 
+## REMINDER — 7 Features
 
-## REMINDER — 7 chức năng
+Details: [`REMINDER_REQUIREMENTS.md`](modules/REMINDER_REQUIREMENTS.md)
 
-Chi tiết: [`REMINDER_REQUIREMENTS.md`](modules/REMINDER_REQUIREMENTS.md)
-
-| Xong | Mã | Chức năng |
+| Done | ID | Feature |
 |---|---|---|
-| [x] | `REM-001` | Kiểm tra hồ sơ |
-| [x] | `REM-002` | Nhắc số điện thoại |
-| [x] | `REM-003` | Nhắc email |
-| [x] | `REM-004` | Nhắc địa điểm |
-| [x] | `REM-005` | Hiển thị nhắc nhở |
-| [x] | `REM-006` | Bỏ qua |
-| [x] | `REM-007` | Điều hướng bổ sung |
+| [x] | `REM-001` | Check profile |
+| [x] | `REM-002` | Phone reminder |
+| [x] | `REM-003` | Email reminder |
+| [x] | `REM-004` | Location reminder |
+| [x] | `REM-005` | Display reminder |
+| [x] | `REM-006` | Dismiss |
+| [x] | `REM-007` | Navigate to completion |
 
-Đối chiếu 20/11/2026 trên `feat/reminder-module`: policy, HTTP/PostgreSQL/Redis,
-Angular và sáu nhóm Chrome PASS; [thiết kế/lifecycle](../api/REMINDER_DESIGN.md),
-[bằng chứng Backend](../database/INTEGRATION_TESTS.md#reminder-module--20112026),
-[Frontend](../../frontend/README.md#reminder-module). Không có migration, Notification hoặc job mới.
+Review 20/11/2026 on `feat/reminder-module`: policy, HTTP/PostgreSQL/Redis, Angular, six Chrome groups PASS; [design/lifecycle](../api/REMINDER_DESIGN.md), [Backend evidence](../archive/INTEGRATION_TESTS.md#reminder-module--20112026), [Frontend](../../frontend/README.md#reminder-module). No migration, Notification, or new job.
 
-## Ranh giới phạm vi
+## Scope Boundaries
 
-- Khách xem Listing/Profile công khai; các tương tác cần đăng nhập. Không có thanh toán, Admin đầy đủ hoặc backend Java trong Đồ án 1.
-- **Đề xuất giao dịch/card** hiện thuộc Chat (`CHAT-010` đến `CHAT-014`), không tạo checklist module Transaction riêng để tránh trùng.
-- **Listing** có 3 trạng thái `ACTIVE`, `HIDDEN`, `DELETED`.
-- **Reminder** chỉ nhắc phone/email đã xác minh và tỉnh/thành phố; không nhắc avatar theo tài liệu module hiện hành.
-- Tài liệu này theo dõi **chức năng nghiệp vụ**, không thay thế checklist hạ tầng, API, CI hoặc kiểm thử tổng thể.
+- Guests view public Listing/Profile; interactions require sign-in. Academic Phase 1 has no payments, full Admin, or Java backend.
+- **Transaction proposals/cards** currently belong to Chat (`CHAT-010` through `CHAT-014`); never create separate Transaction module checklist.
+- **Listing** has 3 states: `ACTIVE`, `HIDDEN`, `DELETED`.
+- **Reminder** covers only verified phone/email + province/city; no avatar reminder per current module requirements.
+- Tracks **business features** only; doesn't replace infrastructure/API/CI/overall test checklists.
 
-## Bằng chứng và phần chưa hoàn thành
+## Evidence and Incomplete Areas
 
-| Phạm vi | Bằng chứng hiện có | Giới hạn còn lại |
+| Scope | Available evidence | Remaining limitations |
 |---|---|---|
-| Auth/User | [Frontend README](../../frontend/README.md#bằng-chứng-local-13112026): Chrome E2E 26 bước, unit/component, typecheck/build và review; [Backend integration](../database/INTEGRATION_TESTS.md) kiểm tra PostgreSQL/Redis, phiên, quyền sở hữu, concurrency và xóa tài khoản. Chat kiểm tra phiên và Block hai chiều khi tạo nội dung mới. | SMS/email thật, Google UI/client thật chưa nghiệm thu; Profile chưa có danh sách Listing. Backup/restore, retention và nguồn trạng thái xóa độc lập chưa triển khai. |
-| Listing/Media Backend | [Integration tests](../database/INTEGRATION_TESTS.md): CRUD, atomic manifest, upload/delivery ảnh/video, Search/Feed/Follow, quyền hiển thị/Block, rollback/race và cleanup; Chat accept nguyên tử với Listing/activeCycle; Notification consumer cho edit đã kiểm chứng. API theo [OpenAPI](../api/openapi.json). | S3 thật chưa nghiệm thu. |
-| Listing/Media Frontend | [Phase 5A](../../frontend/README.md#listing-public-discovery--phase-5a), [Phase 5B](../../frontend/README.md#listing-management-và-media--phase-5b) đã có discovery/management/media editor; [Phase 5C](../../frontend/README.md#follow-listing-và-tích-hợp--phase-5c) kiểm chứng Follow/Unfollow/danh sách, đổi tài khoản và quyền chủ bằng targeted tests + Chrome/API thật. Notification participant đã nối với Conversation. | Browser E2E đã kiểm chứng MP4, chưa nghiệm thu WebM/Safari/Firefox hoặc video lớn; video tải trọn tệp trước phát. |
-| CI của lần đối chiếu ban đầu | Commit `36596d0`: [Backend CI PASS](https://github.com/DaimanBao/looply-rebuild/actions/runs/43420523096) và [Frontend CI PASS](https://github.com/DaimanBao/looply-rebuild/actions/runs/43420523089); được merge qua PR #25 vào `8477d6c`, không đổi code ứng dụng so với commit đã kiểm tra. | Đây là bằng chứng lịch sử; CI của Phase 5B/5C theo commit cuối tại PR tương ứng. Browser E2E của lần đối chiếu này là bằng chứng local. Cấu hình smoke hiện tại thuộc [CI](../workflows/CI.md). |
-| Chat | [Backend integration](../database/INTEGRATION_TESTS.md#chat-module--20112026), [Frontend](../../frontend/README.md#chat-module): Conversation, Message, realtime, ảnh, proposal/snapshot, Inbox và Notification đã triển khai/kiểm chứng/review. | Chưa nghiệm thu live S3, browser ngoài Chrome hoặc p95. |
-| Notification | [Backend](../database/INTEGRATION_TESTS.md#notification-module--20112026), [Frontend](../../frontend/README.md#notification-module): runtime/consumer/API/UI, read/delete, badge/toast, grouping/presence, recipient, retry/rollback và state synchronization. | Một Backend process; chưa đo p95 hoặc chạy browser ngoài Chrome. CI chưa chạy. |
-| Reminder | API đánh giá/cấp lượt theo AuthSession, Redis nguyên tử, card Angular và điều hướng OTP/địa điểm đã kiểm chứng/review. | Redis mất dữ liệu có thể nhắc lại; response cấp lượt bị mất không được phát lại. CI nhiệm vụ này chưa chạy. |
+| Auth/User | [Frontend README](../../frontend/README.md#bằng-chứng-local-13112026): Chrome E2E 26 steps, unit/component, typecheck/build, review; [Backend integration](../archive/INTEGRATION_TESTS.md) covers PostgreSQL/Redis, sessions, ownership, concurrency, account deletion. Chat checks session + bidirectional Block when creating new content. | Real SMS/email + real Google UI/client not accepted; Profile has no Listing list. Backup/restore, retention, independent deletion-state source not implemented. |
+| Listing/Media Backend | [Integration tests](../archive/INTEGRATION_TESTS.md): CRUD, atomic manifest, image/video upload/delivery, Search/Feed/Follow, visibility/Block permissions, rollback/races, cleanup; atomic Chat accept with Listing/activeCycle; Notification consumer edit handling verified. API follows [OpenAPI](../api/openapi.json). | Live S3 not accepted. |
+| Listing/Media Frontend | [Phase 5A](../../frontend/README.md#listing-public-discovery--phase-5a), [Phase 5B](../../frontend/README.md#listing-management-và-media--phase-5b) include discovery/management/media editor; [Phase 5C](../../frontend/README.md#follow-listing-và-tích-hợp--phase-5c) verified Follow/Unfollow/list, account switching, owner permissions via targeted tests + real Chrome/API. Participant Notification connected to Conversation. | Browser E2E verified MP4, WebM/Safari/Firefox/large video not accepted; video downloads full file before playback. |
+| Initial review CI | Commit `36596d0`: [Backend CI PASS](https://github.com/DaimanBao/looply-rebuild/actions/runs/43420523096) + [Frontend CI PASS](https://github.com/DaimanBao/looply-rebuild/actions/runs/43420523089); merged via PR #25 into `8477d6c` with no app code change from tested commit. | Historical evidence; Phase 5B/5C CI tied to each final PR commit. Browser E2E for this review is local evidence. Current smoke config in [CI](../workflows/CI.md). |
+| Chat | [Backend integration](../archive/INTEGRATION_TESTS.md#chat-module--20112026), [Frontend](../../frontend/README.md#chat-module): Conversation, Message, realtime, images, proposal/snapshot, Inbox, Notification implemented/verified/reviewed. | Live S3, non-Chrome browsers, p95 not accepted. |
+| Notification | [Backend](../archive/INTEGRATION_TESTS.md#notification-module--20112026), [Frontend](../../frontend/README.md#notification-module): runtime/consumer/API/UI, read/delete, badge/toast, grouping/presence, recipient, retry/rollback, state synchronization. | One Backend process; p95 not measured; non-Chrome browsers not run. CI has not run. |
+| Reminder | AuthSession-bound evaluation/opportunity API, atomic Redis, Angular card, OTP/location navigation verified/reviewed. | Redis data loss may repeat reminder; lost response after grant not replayed. CI for this task has not run. |

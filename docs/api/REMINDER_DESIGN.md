@@ -1,46 +1,26 @@
-# Reminder — thiết kế và tích hợp
+# Reminder — Design and Integration
 
-Nguồn nghiệp vụ: [REMINDER_REQUIREMENTS.md](../requirements/modules/REMINDER_REQUIREMENTS.md).
-Contract HTTP: [openapi.json](openapi.json).
+Business source: [REMINDER_REQUIREMENTS.md](../requirements/modules/REMINDER_REQUIREMENTS.md). HTTP contract: [openapi.json](openapi.json).
 
-## Trách nhiệm
+## Responsibilities
 
-Reminder đọc hồ sơ qua `UserService.me`, dùng middleware phiên của Auth và chỉ trả các mã
-`PHONE`, `EMAIL`, `PROVINCE`. Phone/email cần có giá trị và thời điểm xác minh; province cần
-được thiết lập. Không nhắc avatar, không cập nhật User và không tạo Notification/outbox/job.
+Reminder reads profile through `UserService.me`, uses Auth session middleware, returns only codes `PHONE`, `EMAIL`, `PROVINCE`. Phone/email need value + verification timestamp; province must be set. Never remind about avatars, update User, or create Notification/outbox/job.
 
-## API và vòng đời phiên
+## API and Session Lifecycle
 
-- `GET /api/reminders`: tính lại các mục còn thiếu, không tiêu thụ lượt hiển thị.
-- `POST /api/reminders/presentation`, body `{}`: tính lại hồ sơ, cấp một lượt hiển thị cho
-  `AuthSession.id` hiện tại và trả `{items:[...]}`. Các lần gọi tiếp theo trả `{items:[]}`.
-- Cả hai yêu cầu Bearer ACTIVE, `Cache-Control: no-store`; không nhận userId/sessionId từ client.
-- Redis `SET NX EX` cấp lượt nguyên tử giữa request/tab/process. Khóa có namespace riêng và
-  session UUID do Auth cung cấp, TTL bảy ngày bằng thời hạn tuyệt đối tối đa của phiên hiện có.
-  Không lưu thông tin liên hệ, JWT hoặc refresh token. Không thêm bảng/migration/dependency.
-- Refresh token giữ cùng AuthSession, vì vậy không cấp lượt mới. Login tạo AuthSession mới;
-  logout/revoke làm token cũ không còn dùng được. Restart Backend không xóa khóa Redis.
-- Lượt được tính khi server cấp response, không phải xác nhận browser đã vẽ xong card. Nếu
-  response bị mất sau khi cấp lượt thì không phát lại trong phiên đó để giữ giới hạn tối đa
-  một lần. Redis lỗi trả 503, không làm hỏng login hay chặn tính năng khác. Mất dữ liệu Redis
-  có thể làm nhắc lại; không coi đây là dữ liệu hồ sơ cần lưu vĩnh viễn.
+- `GET /api/reminders`: recomputes missing items without consuming presentation opportunity.
+- `POST /api/reminders/presentation`, body `{}`: recomputes profile, grants one presentation for current `AuthSession.id`, returns `{items:[...]}`. Later calls return `{items:[]}`.
+- Both require Bearer ACTIVE + `Cache-Control: no-store`; never accept userId/sessionId from client.
+- Redis `SET NX EX` grants opportunity atomically across requests/tabs/processes. Key uses dedicated namespace + Auth-provided session UUID; TTL seven days matching current session max absolute lifetime. Never store contact information, JWT, refresh token. No table/migration/dependency added.
+- Refresh tokens keep same AuthSession → no extra opportunity. Login creates new AuthSession; logout/revoke makes old token unusable. Backend restart doesn't clear Redis keys.
+- Opportunity consumed when server returns response, not when browser confirms card rendered. If response lost after consumption, never replay in that session (preserve at-most-once limit). Redis failure → 503, doesn't break login or block other features. Redis data loss may repeat reminder; this is not permanent profile data.
 
 ## Angular
 
-Một card nhỏ trong shell, không modal. Store gọi presentation một lần khi nhận phiên ACTIVE,
-không gọi lại vì chuyển trang hoặc token rotation. Card ở nguyên vị trí cho tới khi đóng,
-chọn “Để sau”, hoặc chọn cập nhật; không tự mở lại trong phiên hiện tại, kể cả tải lại trang.
-Khách/tài khoản chờ xóa không hiện card. Lỗi có nút thử lại; loading không chặn router.
+Use one small card in shell, not modal. Store calls presentation once upon receiving ACTIVE session; no repeat on navigation/token rotation. Keep card until closed, "Để sau" selected, or update selected; never reopen in current session, incl. page reload. Guests/PENDING_DELETION accounts don't see card. Errors provide retry button; loading doesn't block router.
 
-Các mục dẫn tới `/account/contacts?kind=phone`, `/account/contacts?kind=email`,
-`/account/edit#province`. Form liên hệ tiếp tục dùng re-auth và OTP hiện có.
-Khi ProfileStore nhận hồ sơ mới, GET tính lại mục thiếu cho card đang mở; không cấp thêm lượt.
-Mọi response được ràng buộc identity generation, request revision và trạng thái ACTIVE;
-đóng card hoặc đổi tài khoản vô hiệu hóa response đang chờ.
+Items navigate to `/account/contacts?kind=phone`, `/account/contacts?kind=email`, `/account/edit#province`. Contact forms continue using existing re-auth + OTP flows. When ProfileStore receives new profile, GET recomputes missing items for open card without granting another opportunity. Every response bound to identity generation, request revision, ACTIVE status; closing card/switching accounts invalidates pending responses.
 
-## Kiểm thử
+## Tests
 
-Unit kiểm tra tổ hợp ba điều kiện và không nhắc avatar. Integration dùng PostgreSQL
-`looply_test` và Redis test qua fixture có guard, kiểm tra quyền, cấp lượt đồng thời,
-refresh/logout/phiên mới, hồ sơ được cập nhật và không tạo Notification.
-Angular kiểm tra visibility, điều hướng, đóng card, retry và response cũ khi đổi phiên.
+Unit tests check combinations of three conditions + confirm no avatar reminder. Integration uses PostgreSQL `looply_test` + test Redis through guarded fixture, checking permissions, concurrent opportunity grants, refresh/logout/new sessions, updated profiles, absence of Notification creation. Angular tests cover visibility, navigation, card dismissal, retry, stale responses after session changes.

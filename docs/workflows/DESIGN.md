@@ -1,28 +1,27 @@
-# DESIGN — Thiết kế giải pháp
+﻿# DESIGN — Solution Design
 
-## Mục tiêu
-Chuyển kết quả của `ANALYSIS.md` thành thiết kế đủ rõ để AI Agent triển khai đúng yêu cầu, phù hợp kiến trúc Looply Đồ án 1.
+## Purpose
+Turn `ANALYSIS.md` findings into design meeting requirements + fitting Looply Academic Phase 1 architecture.
 
-## Đầu vào
-- Yêu cầu đã rõ từ **ANALYSIS**: luồng nghiệp vụ, quy tắc, dữ liệu, phân quyền, tiêu chí chấp nhận; không cần lượt phê duyệt riêng nếu không phát sinh quyết định cần duyệt.
-- Kiến trúc, tech stack, cấu trúc dự án và mã nguồn hiện có liên quan.
+## Inputs
+- Clear **ANALYSIS** requirements: business flows, rules, data, permissions, acceptance criteria. Separate approval unnecessary unless decision requires it.
+- Relevant architecture, stack, project structure, existing code.
 
-## Nhiệm vụ của Agent
-1. Xác định module chịu trách nhiệm và các thành phần cần tạo/sửa; ưu tiên tái sử dụng, không dồn logic vào một file.
-2. Thiết kế luồng xử lý, ranh giới giữa các lớp/module và cách xử lý lỗi, trường hợp biên.
-3. Xác định thay đổi dữ liệu: schema, quan hệ, ràng buộc, migration (nếu cần); không tự chạy thao tác phá hủy dữ liệu.
-4. Xác định API contract, DTO, validation, authentication/authorization và sự kiện realtime/background nếu liên quan.
-5. Xác định các trường hợp cần kiểm thử và tác động đến chức năng hiện có.
-6. Đối chiếu thiết kế với yêu cầu và công nghệ đã chốt; nêu rõ điểm chưa xác định, không tự thêm nghiệp vụ.
+## Agent Responsibilities
+1. Assign ownership to modules + identify components to add/change. Prefer reuse; never concentrate logic in one file.
+2. Design processing flows, layer/module boundaries, error handling, edge cases.
+3. Identify schema/relation/constraint/migration changes; never run destructive data ops.
+4. Define relevant API contracts, DTOs, validation, authn/authz, realtime/background events.
+5. Identify test cases + effects on existing functions.
+6. Check design against approved requirements + technology; state unknowns; never invent business rules.
 
-## Đầu ra
-Thiết kế vừa đủ cho rủi ro của thay đổi; có thể gộp với phân tích và triển khai theo [Lean Development Workflow](DEVELOPMENT_WORKFLOW.md), không bắt buộc kế hoạch dài hoặc tài liệu thiết kế riêng.
+## Outputs
+Keep design proportional to change risk. May combine with analysis + implementation under [Lean Development Workflow](DEVELOPMENT_WORKFLOW.md); long plan/separate design document unnecessary.
+- Implementable design: planned components/files, processing flow, data, interfaces.
+- Changes + required test cases.
+- Decisions/blockers requiring confirmation, if any.
 
-- Phương án thiết kế có thể triển khai: thành phần/file dự kiến, luồng xử lý, dữ liệu và giao diện giữa các thành phần.
-- Danh sách thay đổi và các trường hợp kiểm thử cần thực hiện.
-- Các quyết định hoặc vướng mắc cần xác nhận (nếu có).
-
-## Điều kiện chuyển sang IMPLEMENTATION
-- Thiết kế đáp ứng tiêu chí chấp nhận của ANALYSIS, không mâu thuẫn yêu cầu hoặc kiến trúc.
-- Những vấn đề ảnh hưởng đến nghiệp vụ, dữ liệu hoặc bảo mật đã được làm rõ.
-- Chưa viết code tính năng trong giai đoạn DESIGN; chỉ chuyển sang triển khai khi thiết kế đủ rõ.
+## Exit Criteria for IMPLEMENTATION
+- Design meets ANALYSIS acceptance criteria + doesn't conflict with requirements/architecture.
+- Issues affecting business rules, data, security resolved.
+- Never write feature code during DESIGN; proceed only when design clear enough.

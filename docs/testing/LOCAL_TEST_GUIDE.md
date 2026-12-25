@@ -1,30 +1,30 @@
-# Hướng dẫn chạy test local Looply
+﻿# Local Test Guide — Looply
 
-Hướng dẫn thực hành trên Windows PowerShell. Thay `<checkout>` trong các lệnh bằng đường dẫn repository Looply.
+Practical guide for Windows PowerShell. Replace `<checkout>` in commands with Looply repository path.
 
-## 1. Phân biệt môi trường và loại test
+## 1. Environments and Test Types
 
-| Môi trường | Database | Biến cấu hình | Mục đích |
+| Environment | Database | Config variable | Purpose |
 | --- | --- | --- | --- |
-| Development | `looply_dev` | `DATABASE_URL` | Chạy ứng dụng, giữ dữ liệu dùng thử của bạn |
-| Test | `looply_test` | `TEST_DATABASE_URL` | Integration test tạo dữ liệu riêng rồi rollback hoặc cleanup dữ liệu của fixture |
-| Production | `looply_prod` | `DATABASE_URL` tại production | Dữ liệu vận hành thật; không dùng để chạy test |
+| Development | `looply_dev` | `DATABASE_URL` | Run app, keep your trial data |
+| Test | `looply_test` | `TEST_DATABASE_URL` | Integration tests create own data then roll back/cleanup fixture data |
+| Production | `looply_prod` | `DATABASE_URL` at production | Real operational data; never use for tests |
 
-Hai database local có thể nằm trên cùng PostgreSQL server nhưng dữ liệu và trạng thái migration độc lập. Áp dụng migration cho `looply_dev` không cập nhật `looply_test`, và ngược lại.
+Two local DBs may share PostgreSQL server but data + migration state independent. Applying migration to `looply_dev` doesn't update `looply_test`, and vice versa.
 
-| Lệnh, chạy tại thư mục tương ứng | Nhóm kiểm tra | Chuẩn bị chính |
+| Command (run in corresponding dir) | Check group | Main preparation |
 | --- | --- | --- |
-| Backend: `npm test` | Unit test `src/**/*.spec.ts` | Dependencies, Prisma Client; các test video thực cần công cụ video |
-| Backend: `npm run test:api` | API test `tests/api/**/*.test.ts` | Dependencies và các fixture của API test |
-| Backend: `npm run test:integration` | Integration test `tests/integration/**/*.test.ts` | PostgreSQL test đã migrate, Redis test riêng, công cụ video khi chạy test video |
-| Frontend: `npm test -- --watch=false` | Angular unit/component test | Dependencies Frontend; không cần bật Backend cho các test dùng mock HTTP |
-| Chrome E2E | Luồng UI với Backend và hạ tầng thật tại local | PostgreSQL/Redis test, Chrome, dependencies của cả hai phía |
+| Backend: `npm test` | Unit `src/**/*.spec.ts` | Dependencies, Prisma Client; real video tests need video tools |
+| Backend: `npm run test:api` | API `tests/api/**/*.test.ts` | Dependencies + API test fixtures |
+| Backend: `npm run test:integration` | Integration `tests/integration/**/*.test.ts` | Migrated test PostgreSQL, separate test Redis, video tools for video tests |
+| Frontend: `npm test -- --watch=false` | Angular unit/component | Frontend dependencies; no Backend needed for mock-HTTP tests |
+| Chrome E2E | UI flows with real local Backend + infra | Test PostgreSQL/Redis, Chrome, both dependencies |
 
-Các lệnh test dùng dịch vụ và schema đã chuẩn bị. Backend tự nạp cấu hình local cần thiết và `.video-tools/video.env` nếu có.
+Commands use prepared services/schema. Backend auto-loads required local config + `.video-tools/video.env` if present.
 
-## 2. Chuẩn bị lần đầu hoặc khi đổi máy
+## 2. First-Time or New-Machine Setup
 
-### 2.1. Kiểm tra công cụ và dependencies
+### 2.1 Check Tools and Dependencies
 
 ```powershell
 cd <checkout>
@@ -33,9 +33,9 @@ npm --version
 docker --version
 ```
 
-Dùng phiên bản đã chốt trong [Tech Stack](../TECH_STACK.md), gồm Node.js 24. Bật Docker Desktop trước các bước tiếp theo.
+Use pinned versions in [Tech Stack](../TECH_STACK.md), incl. Node.js 24. Start Docker Desktop before next steps.
 
-Nếu chưa có `node_modules`, hoặc lockfile vừa thay đổi, cài đúng dependencies đã khóa:
+If `node_modules` missing or lockfile changed, install locked dependencies:
 
 ```powershell
 cd <checkout>/backend
@@ -45,9 +45,9 @@ cd <checkout>/frontend
 npm ci
 ```
 
-Không cần chạy `npm ci` trước mỗi lần test. Nếu lệnh thất bại, xử lý lỗi cài đặt trước khi tiếp tục.
+No need `npm ci` before every test. If command fails, fix install error before continuing.
 
-### 2.2. Bật PostgreSQL và Redis
+### 2.2 Start PostgreSQL and Redis
 
 ```powershell
 cd <checkout>
@@ -55,25 +55,25 @@ docker compose up -d postgres redis
 docker compose ps
 ```
 
-Cả hai service phải chạy, chờ healthcheck báo healthy. Cổng mặc định của Compose hiện tại là PostgreSQL `5435` và Redis `6380`; nếu bạn đã đổi cấu hình thì dùng cổng thực tế.
+Both services must run; wait healthcheck healthy. Compose defaults: PostgreSQL `5435`, Redis `6380`; use actual ports if changed.
 
-Compose dùng volume PostgreSQL hiện có `looply-rebuild_postgres_data`. Nếu báo thiếu volume, xem [Database README](../database/README.md) để xử lý thiết lập; không xóa volume hay dùng `down -v` để thử chữa lỗi.
+Compose uses existing PostgreSQL volume `looply-rebuild_postgres_data`. If volume missing, see [Database README](../database/README.md) for setup; never delete volume or use `down -v` to fix errors.
 
-### 2.3. Kiểm tra cấu hình test
+### 2.3 Check Test Configuration
 
-Trong `backend/.env`, bảo đảm:
+In `backend/.env`, ensure:
 
-- `DATABASE_URL` vẫn dành cho `looply_dev`.
-- `TEST_DATABASE_URL` là PostgreSQL URL trỏ đến `/looply_test`, có đúng host, port và tài khoản được cấp quyền trên database này. Không dùng tham số `dbname` hoặc `database` để ghi đè đích kết nối.
-- `TEST_REDIS_URL` dùng Redis database riêng khác `/0`; với cấu hình local mặc định có thể dùng `redis://127.0.0.1:6380/15`.
+- `DATABASE_URL` still for `looply_dev`.
+- `TEST_DATABASE_URL` PostgreSQL URL pointing to `/looply_test`, correct host, port, account with permissions on this DB. Never use `dbname` or `database` params to override target.
+- `TEST_REDIS_URL` separate Redis database other than `/0`; default local config can use `redis://127.0.0.1:6380/15`.
 
-Database `looply_test` phải tồn tại. Nếu chưa có, dùng pgAdmin/DBeaver kết nối PostgreSQL local và tạo database trống tên `looply_test`, với owner phù hợp tài khoản test. Không cần tự thêm user, bài đăng hoặc hội thoại.
+Database `looply_test` must exist. If not, use pgAdmin/DBeaver to connect local PostgreSQL + create empty DB `looply_test` with owner matching test account. No need add users, listings, conversations manually.
 
-Không chia sẻ nội dung `.env`, URL có mật khẩu hoặc token khi gửi log lỗi. Biến đã export trong PowerShell có thể được ưu tiên hơn giá trị từ `--env-file`; dùng terminal mới nếu nghi còn cấu hình cũ.
+Never share `.env` content, URLs with passwords, or tokens when sending error logs. Exported PowerShell vars may override `--env-file`; use new terminal if suspect stale config.
 
-### 2.4. Xác minh đích thật và áp dụng migration cho test
+### 2.4 Verify Actual Target and Apply Migrations for Test
 
-Chạy nguyên khối dưới đây tại `backend`. Script đọc `.env`, kiểm tra URL và `SELECT current_database()` trước khi gọi Prisma. `DATABASE_URL` chỉ được đổi trong tiến trình Prisma con, không sửa file `.env` hoặc môi trường PowerShell.
+Run whole block in `backend`. Script reads `.env`, checks URL + `SELECT current_database()` before Prisma. `DATABASE_URL` overridden only in Prisma child process; doesn't edit `.env` or PowerShell env.
 
 ```powershell
 cd <checkout>/backend
@@ -82,7 +82,7 @@ cd <checkout>/backend
 const { Client } = require('pg');
 const { spawnSync } = require('node:child_process');
 
-// Xác minh database thực trước khi áp dụng migration kiểm thử.
+// Verify actual database before applying test migrations.
 async function main() {
   const value = process.env.TEST_DATABASE_URL;
   if (!value) throw new Error('Missing TEST_DATABASE_URL');
@@ -112,7 +112,7 @@ async function main() {
   }
 }
 
-// Báo lỗi an toàn, không in URL kết nối hoặc thông tin xác thực.
+// Report errors safely; never print connection URL or credentials.
 main().catch(() => {
   console.error('Test database preparation failed. Check connection and migration output.');
   process.exitCode = 1;
@@ -120,18 +120,18 @@ main().catch(() => {
 '@ | node --env-file=.env -
 ```
 
-Chỉ tiếp tục khi lệnh thành công. `migrate deploy` áp dụng migration còn thiếu, không reset hoặc seed database. Khi checkout code có migration mới, chạy lại bước này. Không chạy nhiều integration suite hoặc migration test cùng lúc trên cùng `looply_test`.
+Continue only when command succeeds. `migrate deploy` applies missing migrations, no reset/seed. After checkout contains new migration, rerun this step. Never run multiple integration suites or test migrations concurrently on same `looply_test`.
 
-### 2.5. Generate Prisma Client
+### 2.5 Generate Prisma Client
 
 ```powershell
 cd <checkout>/backend
 npx prisma generate --config prisma7.config.ts
 ```
 
-Chạy lại khi Prisma schema thay đổi hoặc sau khi cài dependencies nếu client chưa được generate. Lệnh generate không áp dụng migration.
+Rerun when Prisma schema changes or dependencies installed if client not generated. Generate doesn't apply migrations.
 
-### 2.6. Chuẩn bị FFmpeg/FFprobe
+### 2.6 Prepare FFmpeg/FFprobe
 
 ```powershell
 cd <checkout>
@@ -139,66 +139,66 @@ node scripts/setup-video-tools.mjs
 Test-Path .video-tools/video.env
 ```
 
-Kết quả kiểm tra file phải là `True`. Script provision công cụ theo bản/hash đã chốt và tạo đường dẫn dành riêng cho máy hiện tại. Nếu đã chuẩn bị và công cụ vẫn hoạt động thì không cần tải lại. Chi tiết thuộc [Backend README](../../backend/README.md#provision-ffprobeffmpeg).
+Result must be `True`. Script provisions tools per pinned version/hash + creates machine-specific paths. If already prepared and tools work, no re-download. Details in [Backend README](../../backend/README.md#provision-ffprobeffmpeg).
 
-## 3. Chạy test Backend
+## 3. Run Backend Tests
 
-Các lệnh trong mục này chạy tại `backend/` và tự khởi tạo ứng dụng cần kiểm thử.
+Commands here run in `backend/` and bootstrap the app automatically.
 
-### Unit test
+### Unit tests
 
 ```powershell
 npm test
 ```
 
-Có thể chỉ chạy Chat policy khi sửa logic Chat:
+Only Chat policy when changing Chat logic:
 
 ```powershell
 npm test -- src/modules/chat/chat-policy.spec.ts
 ```
 
-### API test
+### API tests
 
 ```powershell
 npm run test:api
 ```
 
-### Integration test
+### Integration tests
 
-Chỉ chạy Chat khi cần kiểm chứng Chat:
+Only Chat when verifying Chat:
 
 ```powershell
 npm run test:integration -- chat-module.test.ts chat-realtime.test.ts
 ```
 
-Khi cần chạy toàn bộ integration suite:
+Full integration suite:
 
 ```powershell
 npm run test:integration
 ```
 
-Chọn phạm vi kiểm thử phù hợp theo [Testing workflow](../workflows/TESTING.md).
+Select scope per [Testing workflow](../workflows/TESTING.md).
 
-Test tạo dữ liệu qua fixture, rollback hoặc cleanup dữ liệu của mình. Không cần dùng tài khoản thật hoặc seed dữ liệu development để giúp test PASS. Không dùng `FLUSHDB`, `migrate reset`, drop hoặc truncate database để chữa lỗi hàng loạt.
+Tests create data via fixtures, roll back or clean up own data. No need real accounts or seed development data to make tests PASS. Never use `FLUSHDB`, `migrate reset`, drop, or truncate DB to fix mass failures.
 
-## 4. Chạy test Frontend
+## 4. Run Frontend Tests
 
 ```powershell
 cd <checkout>/frontend
 npm test -- --watch=false
 ```
 
-Chỉ chạy test Chat:
+Chat only:
 
 ```powershell
 npm test -- --watch=false --include="src/app/features/chat/**/*.spec.ts"
 ```
 
-Để làm việc ở chế độ theo dõi thay đổi, dùng `npm test`. Các unit/component test hiện tại không phải luồng đăng nhập và gọi database thật bằng trình duyệt.
+Watch mode: `npm test`. Current unit/component tests are not browser login + real DB flows.
 
-## 5. Kiểm tra kiểu dữ liệu và build
+## 5. Type Checks and Build
 
-Chạy khi thay đổi source hoặc cần kiểm chứng trước bàn giao; đây là các kiểm tra bổ sung, không thay thế test hành vi.
+Run on source changes or pre-handoff; supplemental, don't replace behavior tests.
 
 ```powershell
 cd <checkout>/backend
@@ -212,51 +212,51 @@ npx tsc --noEmit -p tsconfig.spec.json
 npm run build
 ```
 
-Chạy từng lệnh và kiểm tra kết quả trước khi chuyển bước. Chỉ thay đổi Markdown thì kiểm tra nội dung, liên kết và `git diff --check`, không cần build hoặc chạy test ứng dụng.
+Run each command + check result before next. Markdown-only changes: check content, links, `git diff --check`; no app build/tests.
 
 ## 6. Chrome E2E
 
-Chuẩn bị dependencies cho hai package, migration trên `looply_test`, Redis test nonzero và video tools theo mục 2. Cần Chrome. Windows dùng đường dẫn cài đặt Chrome mặc định, Linux và các vị trí khác đặt `CHROMIUM_PATH` trỏ đúng executable. Các cổng mặc định 3000, 3101, 4200, 9229, 9230 và 9231 cần trống cho bộ đầy đủ.
+Prepare dependencies for both packages, migration on `looply_test`, nonzero test Redis, video tools per section 2. Chrome required. Windows uses default Chrome install path; Linux/other locations set `CHROMIUM_PATH` to executable. Default ports 3000, 3101, 4200, 9229, 9230, 9231 must be free for full suite.
 
-Tại `frontend/`:
+In `frontend/`:
 
 ```powershell
 npm run test:e2e -- --smoke
 npm run test:e2e
 ```
 
-Lệnh đầu chạy bộ smoke dùng trong CI. Lệnh thứ hai chạy đầy đủ Discovery, Management, Follow, Chat, Notification, Reminder và Auth/User. Chạy tuần tự vì các fixture chia sẻ outbox và cổng. Harness tự chờ API qua dev proxy và Chrome DevTools. Có thể truyền cấu hình test bằng biến môi trường hoặc dùng `backend/.env` local. Công cụ video dùng `.video-tools/video.env` tự động.
+First runs CI smoke set. Second runs full Discovery, Management, Follow, Chat, Notification, Reminder, Auth/User. Run sequentially because fixtures share outbox + ports. Harness waits for API via dev proxy + Chrome DevTools. Pass test config via env vars or local `backend/.env`. Video tools use `.video-tools/video.env` automatically.
 
-Report và ảnh tại `frontend/tmp/listing-e2e/` và `frontend/tmp/e2e/` (Git ignore). Smoke dùng fake SMS/email và local storage. Bộ Auth/User đầy đủ dùng kiểm tra mật khẩu HIBP với dữ liệu tổng hợp và cần kết nối mạng. [Chi tiết Frontend](../../frontend/README.md#kiểm-thử) · [CI](../workflows/CI.md).
+Reports/screenshots in `frontend/tmp/listing-e2e/` + `frontend/tmp/e2e/` (Git ignored). Smoke uses fake SMS/email + local storage. Full Auth/User suite uses HIBP password check with synthetic data + needs network. [Frontend details](../../frontend/README.md#kiểm-thử) · [CI](../workflows/CI.md).
 
-## 7. Khi test fail hàng loạt
+## 7. When Tests Fail in Bulk
 
-Đọc lỗi đầu tiên và phần setup/beforeAll trước tổng số FAIL. Một lỗi hạ tầng dùng chung có thể làm nhiều test cùng thất bại; chưa thể kết luận tất cả là lỗi code hoặc lỗi môi trường nếu chưa xem log.
+Read first error + setup/beforeAll before total FAIL count. Shared infra error can fail many tests; don't conclude code vs environment error before reviewing logs.
 
-| Dấu hiệu | Kiểm tra tiếp theo |
+| Symptom | Next check |
 | --- | --- |
-| `TEST_DATABASE_URL is required` hoặc `Missing TEST_DATABASE_URL` | Biến trong `backend/.env`, thư mục hiện tại và cách nạp env |
-| `must use looply_test`, `Unsafe ... database`, `Refusing ...` | Đích URL và tên database thực; giữ nguyên chốt an toàn, không chuyển test sang dev |
-| `ECONNREFUSED`, connection timeout | Docker/service, host/port, firewall; xác định lỗi đến từ PostgreSQL hay Redis |
-| Authentication failed hoặc database does not exist | Tài khoản/quyền kết nối và sự tồn tại của `looply_test` |
-| `P2021`, `P2022`, table/column does not exist | Migration của chính database test và Prisma Client sau generate |
-| `TEST_REDIS_URL must select a dedicated nonzero Redis database` | Cấu hình Redis test riêng, ví dụ `/15`, không phải `/0` |
-| Thiếu `.video-tools/video.env` khi cần test video | Chạy setup video tools từ root; từ `backend` đường dẫn là `../.video-tools/video.env` |
-| `MEDIA_VIDEO_UNAVAILABLE`, lỗi probe/FFmpeg | Công cụ đã provision, env đã nạp và đường dẫn binary còn hợp lệ |
-| Module/generated client not found | Dependencies đúng lockfile và bước Prisma generate |
-| Assertion sai dữ liệu hoặc HTTP status sau khi setup đã thành công | Xem test cụ thể và log đã che thông tin nhạy cảm; có thể là regression thực tế |
-| E2E báo port đang dùng | Dừng tiến trình của bạn đang giữ cổng cần thiết rồi chạy lại harness |
+| `TEST_DATABASE_URL is required` or `Missing TEST_DATABASE_URL` | Variable in `backend/.env`, current dir, env loading |
+| `must use looply_test`, `Unsafe ... database`, `Refusing ...` | Target URL + actual DB name; keep safety guard, never switch tests to dev |
+| `ECONNREFUSED`, connection timeout | Docker/service, host/port, firewall; determine PG vs Redis |
+| Authentication failed or database does not exist | Connection account/permissions + `looply_test` existence |
+| `P2021`, `P2022`, table/column does not exist | Test DB's own migrations + Prisma Client after generate |
+| `TEST_REDIS_URL must select a dedicated nonzero Redis database` | Separate test Redis config, e.g. `/15`, not `/0` |
+| Missing `.video-tools/video.env` for video tests | Run video tools setup from root; from `backend` path is `../.video-tools/video.env` |
+| `MEDIA_VIDEO_UNAVAILABLE`, probe/FFmpeg error | Tools provisioned, env loaded, binary paths valid |
+| Module/generated client not found | Dependencies matching lockfile + Prisma generate step |
+| Wrong data assertion or HTTP status after successful setup | Specific test + redacted logs; may be real regression |
+| E2E reports port in use | Stop your process holding required port + rerun harness |
 
-Sau khi xử lý nguyên nhân, chạy lại file test thất bại trước. Test bị loại bởi bộ lọc targeted không được tính là đã chạy PASS. Khi báo lỗi, gửi lệnh đã chạy, thư mục thực thi và phần lỗi đầu tiên đã che secrets.
+After fixing root cause, rerun failed test file first. Tests excluded by targeted filter don't count as PASS. When reporting error, send command run, working dir, first error with secrets redacted.
 
-## 8. Checklist cho lần chạy tiếp theo
+## 8. Next-Run Checklist
 
-- [ ] Chọn đúng nhóm và phạm vi test.
-- [ ] Dependencies/Prisma Client phù hợp code hiện tại.
-- [ ] Nếu chạy integration/E2E: PostgreSQL và Redis đang hoạt động.
-- [ ] Nếu chạy integration/E2E: URL và database thực là `looply_test`; migration test đã cập nhật; Redis test dùng database riêng khác `/0`.
-- [ ] Nếu chạy test video: `video.env` và FFmpeg/FFprobe đã sẵn sàng, env được nạp.
-- [ ] Không chạy hai suite cùng ghi vào một database test đồng thời.
-- [ ] Đọc kết quả/exit code và lỗi đầu tiên; không chỉ nhìn tổng số test fail.
+- [ ] Choose correct test group + scope.
+- [ ] Dependencies/Prisma Client match current code.
+- [ ] Integration/E2E: PostgreSQL + Redis running.
+- [ ] Integration/E2E: URL + actual DB is `looply_test`; test migrations updated; test Redis uses nonzero DB.
+- [ ] Video tests: `video.env` + FFmpeg/FFprobe ready, env loaded.
+- [ ] Never run two suites writing same test DB concurrently.
+- [ ] Read results/exit code + first error; don't only check fail count.
 
-Hướng dẫn này mô tả thao tác chạy test, không xác nhận một lần chạy mới đã PASS. Cấu hình Backend và môi trường thuộc [Backend README](../../backend/README.md), [Database README](../database/README.md); chính sách chọn test thuộc [Testing workflow](../workflows/TESTING.md).
+Guide describes test operations, doesn't confirm a new run PASS. Backend config/env: [Backend README](../../backend/README.md), [Database README](../database/README.md); test selection policy: [Testing workflow](../workflows/TESTING.md).

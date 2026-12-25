@@ -1,38 +1,38 @@
-# Module Reminder — Yêu cầu chức năng (Looply, Đồ án 1)
+# Reminder Module — Functional Requirements (Looply, Academic Phase 1)
 
-## 1. Mục tiêu và phạm vi
-Nhắc người dùng đã đăng nhập bổ sung thông tin hồ sơ còn thiếu mà không bắt buộc hoàn thành, không chặn tính năng và không gây phiền. Reminder không thay thế các điều kiện xác thực bắt buộc của từng chức năng.
+## 1. Purpose and Scope
+Remind signed-in users to add missing profile info without requiring completion, blocking features, or causing annoyance. Reminder doesn't replace mandatory verification conditions for individual features.
 
-## 2. Danh sách chức năng
-| Mã | Chức năng | Yêu cầu |
+## 2. Feature List
+| ID | Feature | Requirement |
 |---|---|---|
-| REM-001 | Kiểm tra hồ sơ | Khi bắt đầu phiên đăng nhập, kiểm tra số điện thoại, email và tỉnh/thành phố; không hiện card nếu đã đầy đủ. |
-| REM-002 | Nhắc số điện thoại | Nhắc nếu chưa có số điện thoại đã xác minh; dẫn đến luồng cập nhật/xác minh số điện thoại. |
-| REM-003 | Nhắc email | Nhắc nếu chưa có email đã xác minh; dẫn đến luồng cập nhật/xác minh email bằng OTP. |
-| REM-004 | Nhắc địa điểm | Nhắc nếu chưa thiết lập tỉnh/thành phố; dẫn đến phần cập nhật địa điểm hồ sơ. |
-| REM-005 | Hiển thị nhắc nhở | Gộp các mục thiếu vào một card nhỏ, không chặn giao diện; chỉ hiển thị tối đa một lần mỗi phiên. |
-| REM-006 | Bỏ qua | Cho phép đóng hoặc chọn “Để sau”; không nhắc lại trong cùng phiên, có thể nhắc ở phiên sau nếu vẫn thiếu. |
-| REM-007 | Điều hướng bổ sung | Mở đúng phần cập nhật hồ sơ; sau khi cập nhật thành công, mục tương ứng không còn được nhắc ở lần kiểm tra tiếp theo. |
+| REM-001 | Check profile | At start of signed-in session, check phone, email, province/city; show no card if all complete. |
+| REM-002 | Remind about phone | Remind if no verified phone; link to phone update/verification flow. |
+| REM-003 | Remind about email | Remind if no verified email; link to email update/verification flow using OTP. |
+| REM-004 | Remind about location | Remind if no province/city set; link to profile location update section. |
+| REM-005 | Display reminder | Combine missing items into one small card without blocking interface; show at most once per session. |
+| REM-006 | Dismiss | Allow closing or selecting "Để sau"; don't remind again in same session; later session may remind if still missing. |
+| REM-007 | Navigate to completion | Open correct profile update section; after successful update, omit corresponding item at next check. |
 
-## 3. Quy tắc nghiệp vụ
-- **Chỉ nhắc:** số điện thoại chưa xác minh, email chưa xác minh, hoặc chưa có tỉnh/thành phố.
-- **Không nhắc:** ảnh đại diện (avatar), username và các trường ngoài phạm vi trên.
-- Chỉ áp dụng với người dùng đã đăng nhập; không hiển thị cho khách.
-- Mỗi phiên chỉ hiển thị card tối đa một lần; gộp tất cả mục thiếu, không tạo nhiều popup riêng.
-- Người dùng có thể bỏ qua mà không bị hạn chế sử dụng Looply; việc bỏ qua không sửa dữ liệu hồ sơ và không cần lưu vĩnh viễn.
-- Phiên sau có thể nhắc lại nếu thông tin vẫn thiếu; thông tin đã bổ sung/xác minh thành công không còn được nhắc.
-- Cập nhật số điện thoại và email tuân theo luồng xác minh OTP của Auth/User; Reminder chỉ kiểm tra, nhắc và điều hướng, không tự cập nhật hồ sơ.
-- Không phát sinh thông báo trong Module Notification; không gửi email, SMS hay push chỉ để nhắc bổ sung hồ sơ.
-- Không nhắc liên tục khi chuyển trang. Nếu tính năng khác có điều kiện bắt buộc riêng, tính năng đó tự kiểm tra độc lập với Reminder.
+## 3. Business Rules
+- **Remind only about:** unverified phone, unverified email, missing province/city.
+- **Do not remind about:** avatar, username, fields outside this scope.
+- Applies only to signed-in users; never show to guests.
+- Show card at most once per session; combine all missing items, never separate popups.
+- Users may dismiss without restricting Looply; dismissal doesn't change profile data + needn't be stored permanently.
+- Later session may remind again if info remains missing; successfully added/verified info no longer included.
+- Phone/email updates follow Auth/User OTP verification flows; Reminder only checks, reminds, navigates, never updates profiles itself.
+- Never create Notification events or send email/SMS/push solely for profile completion reminders.
+- Never repeat reminders on page navigation. If another feature has own mandatory condition, feature checks it independently of Reminder.
 
-## 4. Luồng tổng quát
-1. Người dùng đăng nhập và bắt đầu phiên.
-2. Kiểm tra ba thông tin: số điện thoại đã xác minh, email đã xác minh, tỉnh/thành phố.
-3. Nếu thiếu, hiển thị một card liệt kê các mục thiếu.
-4. Người dùng chọn cập nhật (điều hướng đến User/Auth) hoặc bỏ qua cho phiên hiện tại.
-5. Ở lần kiểm tra tiếp theo, chỉ nhắc những mục vẫn còn thiếu.
+## 4. General Flow
+1. User signs in + starts session.
+2. Check three items: verified phone, verified email, province/city.
+3. If anything missing, show one card listing missing items.
+4. User chooses update (navigate to User/Auth) or dismiss for current session.
+5. At next check, remind only about items still missing.
 
-## 5. Ngoài phạm vi Đồ án 1
-Không nhắc avatar; không bắt buộc hoàn thiện toàn bộ hồ sơ; không có chiến dịch nhắc qua email/SMS/push, không có popup chặn thao tác hoặc hệ thống cấu hình lịch nhắc phức tạp.
+## 5. Out of Scope for Academic Phase 1
+No avatar reminders, mandatory profile completion, email/SMS/push reminder campaigns, blocking popups, complex reminder scheduling config.
 
-> **Theo dõi tiến độ:** Xem checklist theo mã chức năng tại [`FUNCTIONAL_REQUIREMENTS.md`](../FUNCTIONAL_REQUIREMENTS.md). File này chỉ mô tả yêu cầu nghiệp vụ, không tự xác nhận trạng thái triển khai.
+> **Progress tracking:** See [FUNCTIONAL_REQUIREMENTS.md](../FUNCTIONAL_REQUIREMENTS.md). This file describes business requirements only, not implementation status.

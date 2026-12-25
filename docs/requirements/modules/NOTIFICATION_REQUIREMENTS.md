@@ -1,48 +1,48 @@
-# Looply — Yêu cầu Module Notification (Đồ án 1)
+# Looply — Notification Module Requirements (Academic Phase 1)
 
-## 1. Phạm vi
-Module Notification lưu trữ, hiển thị và quản lý thông báo cá nhân cho người dùng đã đăng nhập. Hỗ trợ sự kiện từ Chat và Listing, cập nhật realtime khi người nhận đang sử dụng website. Không bao gồm thiết kế API, cơ sở dữ liệu hay lựa chọn công nghệ truyền realtime.
+## 1. Scope
+Notification stores, displays, manages personal notifications for signed-in users. Supports Chat + Listing events and realtime updates while recipient uses website. API/DB design + realtime transport technology out of scope.
 
-## 2. Danh sách chức năng
+## 2. Feature List
 
-| Mã | Chức năng | Yêu cầu |
+| ID | Feature | Requirement |
 |---|---|---|
-| NOTI-001 | Thông báo tin nhắn mới | Tạo thông báo cho người nhận tin nhắn, không gửi cho người gửi; không hiển thị nội dung tin nhắn xem trước; điều hướng đến Conversation; hạn chế thông báo trùng lặp dồn dập trong cùng Conversation. |
-| NOTI-002 | Thông báo chỉnh sửa Listing | Khi Listing đã có Conversation được chủ bài xác nhận chỉnh sửa, thông báo cho những người có Conversation liên quan; không gửi cho người chỉ theo dõi Listing hoặc chính người sửa. |
-| NOTI-003 | Thông báo giao dịch | Thông báo cho chủ Listing khi có đề xuất mới; thông báo cho người gửi đề xuất khi được chấp nhận hoặc từ chối; chỉ tạo khi sự kiện được ghi nhận thành công; điều hướng đến Conversation/card liên quan. |
-| NOTI-004 | Danh sách thông báo | Hiển thị thông báo của tài khoản hiện tại, mới nhất trước; phân biệt đã đọc/chưa đọc; không tự hết hạn theo thời gian. |
-| NOTI-005 | Số lượng chưa đọc | Hiển thị số thông báo chưa đọc trên biểu tượng chuông; cập nhật khi có thông báo mới, đánh dấu đã đọc hoặc xóa. |
-| NOTI-006 | Thông báo nổi (toast) | Khi người dùng đang sử dụng website, hiển thị toast cho sự kiện mới rồi tự tắt sau vài giây; toast tắt không làm thông báo thành đã đọc hay xóa khỏi danh sách. |
-| NOTI-007 | Điều hướng | Nhấn thông báo mở Conversation, card giao dịch hoặc Listing/Conversation liên quan theo quyền truy cập; đánh dấu thông báo tương ứng đã đọc; xử lý phù hợp khi đích không còn khả dụng. |
-| NOTI-008 | Đánh dấu đã đọc | Đánh dấu riêng từng thông báo của tài khoản hiện tại; không thay đổi dữ liệu nghiệp vụ gốc. |
-| NOTI-009 | Đánh dấu tất cả đã đọc | Đánh dấu toàn bộ thông báo chưa đọc của tài khoản hiện tại. |
-| NOTI-010 | Xóa thông báo | Xóa thông báo khỏi danh sách cá nhân; không xóa tin nhắn, Listing, đề xuất hoặc sự kiện gốc. |
+| NOTI-001 | New message notification | Create notification for message recipient, not sender; no message preview; navigate to Conversation; limit bursts of duplicate notifications in same Conversation. |
+| NOTI-002 | Listing edit notification | When owner confirms edit to Listing with existing Conversation, notify people with related Conversation; never notify Listing-only followers or editor. |
+| NOTI-003 | Transaction notification | Notify Listing owner of new proposal; notify sender when accepted/rejected; create only after event succeeds; navigate to related Conversation/card. |
+| NOTI-004 | Notification list | Show current account's notifications newest first; distinguish read/unread; never expire automatically. |
+| NOTI-005 | Unread count | Show unread count on bell icon; update on new notification, read, deletion. |
+| NOTI-006 | Toast notification | While user on website, show toast for new event + dismiss after few seconds; dismissal doesn't mark read/remove from list. |
+| NOTI-007 | Navigation | Clicking opens Conversation, transaction card, or related Listing/Conversation per access rights; mark notification read; handle unavailable targets appropriately. |
+| NOTI-008 | Mark as read | Mark individual notification for current account; don't change source business data. |
+| NOTI-009 | Mark all as read | Mark all unread notifications for current account. |
+| NOTI-010 | Delete notification | Remove notification from personal list; don't delete message, Listing, proposal, or source event. |
 
-## 3. Quy tắc nghiệp vụ
+## 3. Business Rules
 
-1. **Người nhận và quyền truy cập:** Mỗi thông báo thuộc một người nhận xác định. Chỉ người dùng đã đăng nhập mới xem và quản lý thông báo của mình. Backend phải kiểm tra quyền khi đọc, đánh dấu và xóa; không tạo thông báo cho chính người thực hiện hành động.
-2. **Sự kiện được hỗ trợ:** Tin nhắn mới; chỉnh sửa Listing có Conversation liên quan; đề xuất giao dịch mới, được chấp nhận hoặc bị từ chối. Thông báo giao dịch chỉ phản ánh trạng thái đề xuất trong Chat, không phải thanh toán hoặc đặt cọc.
-3. **Lưu trữ và trạng thái:** Thông báo mới có trạng thái **chưa đọc**; sau khi xử lý có trạng thái **đã đọc**. Thông báo không tự biến mất theo thời gian; người nhận offline vẫn xem được khi đăng nhập lại.
-4. **Realtime và toast:** Khi người nhận đang mở website, hệ thống cập nhật danh sách/số lượng chưa đọc và hiển thị toast. Toast tự đóng không thay đổi trạng thái đã đọc.
-5. **Điều hướng:** Thông báo tin nhắn mở Conversation; thông báo giao dịch mở Conversation chứa card; thông báo chỉnh sửa mở Listing hoặc Conversation liên quan tùy quyền. Nếu nội dung không khả dụng, hiển thị thông báo phù hợp, không dẫn đến trang lỗi.
-6. **Giảm trùng lặp:** Hạn chế tạo quá nhiều thông báo giống nhau từ cùng Conversation trong thời gian ngắn nhưng vẫn bảo đảm người dùng biết có hoạt động mới.
-7. **Tính nhất quán:** Chỉ tạo thông báo cho sự kiện nghiệp vụ đã thành công. Lỗi gửi thông báo realtime không được làm sai lệch kết quả đã hoàn tất của Chat/Listing.
-8. **Tích hợp:** Chat và Listing phát sinh sự kiện; Notification phụ trách lưu, hiển thị, điều hướng và quản lý thông báo. Quyền xem nội dung đích luôn theo quyền hiện tại.
+1. **Recipient and access:** Each notification belongs to a specific recipient. Only signed-in users view/manage own notifications. Backend checks authorization on read, mark, delete; never notify actor about own action.
+2. **Supported events:** New message; Listing edit with related Conversation; new, accepted, rejected transaction proposal. Transaction notifications reflect Chat proposal state only, not payment/deposit.
+3. **Storage and state:** New notifications **unread**; after processing **read**. Notifications don't disappear over time; offline recipients see them after signing in again.
+4. **Realtime and toast:** While recipient has website open, update list/unread count + show toast. Auto-dismiss doesn't change read state.
+5. **Navigation:** Message notifications open Conversation; transaction notifications open Conversation containing card; edit notifications open related Listing/Conversation per access. If target unavailable, show appropriate message instead of error page.
+6. **Deduplication:** Limit bursts of similar notifications from one Conversation while ensuring users know about new activity.
+7. **Consistency:** Create notifications only for successful business events. Realtime delivery failure must not alter completed Chat/Listing result.
+8. **Integration:** Chat + Listing emit events; Notification stores, displays, navigates, manages. Target access always follows current permissions.
 
-## 4. Luồng xử lý tổng quát
+## 4. General Processing Flow
 
-1. Chat/Listing phát sinh sự kiện hợp lệ.
-2. Backend xác định người nhận theo quy tắc nghiệp vụ.
-3. Lưu thông báo chưa đọc cho người nhận.
-4. Nếu người nhận đang sử dụng website, cập nhật realtime số lượng chưa đọc và hiển thị toast.
-5. Người nhận xem, mở nội dung liên quan, đánh dấu đã đọc hoặc xóa thông báo.
+1. Chat/Listing emits valid event.
+2. Backend determines recipient per business rules.
+3. Store unread notification for recipient.
+4. If recipient using website, update unread count realtime + show toast.
+5. Recipient views it, opens related content, marks read, or deletes.
 
-## 5. Ngoài phạm vi Đồ án 1
+## 5. Out of Scope for Academic Phase 1
 
-- Web Push/thông báo hệ điều hành khi đóng website; email/SMS cho sự kiện Chat/Listing.
-- Thông báo theo dõi/bỏ theo dõi người dùng hoặc Listing, thay đổi hồ sơ, bài đăng mới.
-- Thông báo thanh toán, đặt cọc, tranh chấp; cấu hình tùy chọn thông báo phức tạp theo từng loại sự kiện.
+- Web Push/OS notifications when website closed; email/SMS for Chat/Listing events.
+- Notifications for following/unfollowing users/Listings, profile changes, new posts.
+- Payment, deposit, dispute notifications; complex per-event notification preferences.
 
-**Tổng cộng: 10 chức năng (NOTI-001 đến NOTI-010).**
+**Total: 10 features (`NOTI-001` through `NOTI-010`).**
 
-> **Theo dõi tiến độ:** Xem checklist theo mã chức năng tại [`FUNCTIONAL_REQUIREMENTS.md`](../FUNCTIONAL_REQUIREMENTS.md). File này chỉ mô tả yêu cầu nghiệp vụ, không tự xác nhận trạng thái triển khai.
+> **Progress tracking:** See [FUNCTIONAL_REQUIREMENTS.md](../FUNCTIONAL_REQUIREMENTS.md). This file describes business requirements only, not implementation status.
