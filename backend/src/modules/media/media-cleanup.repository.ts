@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../../generated/prisma/client";
 import type { DatabaseTransaction } from "../../shared/database/prisma";
 import { lockResources } from "../../shared/database/locks";
+import { dbNow, xminVersion } from "../../shared/database/sql";
 import { queueMediaCleanup } from "./media-cleanup-event";
 
 export class MediaCleanupRepository {
@@ -35,7 +36,7 @@ export class MediaCleanupRepository {
     return this.db.$transaction(async (tx) => {
       await lockResources(tx, [`user:${userId.toLowerCase()}`]);
       await lockResources(tx, [`media:${id.toLowerCase()}`]);
-      const [{ now }] = await tx.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS now`;
+      const now = await dbNow(tx);
       const reservation = await tx.listingCardSnapshot.findFirst({
         where: {
           sourceMediaId: id,
@@ -67,11 +68,9 @@ export class MediaCleanupRepository {
           where: { id },
           data: { status: "DELETING", isCover: false, position: null },
         });
-      const [version] = await tx.$queryRaw<
-        Array<{ cleanupVersion: string }>
-      >`SELECT xmin::text AS "cleanupVersion" FROM media_assets WHERE id = ${id}::uuid`;
+      const version = await xminVersion(tx, "media_assets", id);
       if (!version) throw new Error("Missing cleanup claim version");
-      return { ...media, cleanupVersion: version.cleanupVersion };
+      return { ...media, cleanupVersion: version };
     });
   }
 
@@ -180,10 +179,8 @@ export class MediaCleanupRepository {
       if (await tx.mediaAsset.count({ where: { ...guard, deletedAt: { not: null } } }))
         return { count: 1 };
       // xmin là token MVCC PostgreSQL ngắn hạn, không phải phiên bản bền vững hoặc định danh công khai.
-      const [current] = await tx.$queryRaw<
-        Array<{ cleanupVersion: string }>
-      >`SELECT xmin::text AS "cleanupVersion" FROM media_assets WHERE id = ${id}::uuid`;
-      if (current?.cleanupVersion !== cleanupVersion) return { count: 0 };
+      const current = await xminVersion(tx, "media_assets", id);
+      if (current !== cleanupVersion) return { count: 0 };
       return tx.mediaAsset.updateMany({
         where: { ...guard, deletedAt: null },
         data: { deletedAt: new Date(), expiresAt: null, isCover: false },

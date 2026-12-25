@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "../../generated/prisma/client";
 import type { DatabaseTransaction } from "../../shared/database/prisma";
 import { lockResources } from "../../shared/database/locks";
+import { dbNow, xminVersion } from "../../shared/database/sql";
 import { visibleUserWhere } from "../user";
 
 export const conversationProjection = {
@@ -64,9 +65,7 @@ export class ChatRepository {
 
   /** Đọc thời gian thực sau chờ khóa; clock PostgreSQL không cố định ở đầu transaction. */
   async now(tx: DatabaseTransaction): Promise<Date> {
-    const [row] = await tx.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS now`;
-    if (!row) throw new Error("Database clock unavailable");
-    return row.now;
+    return dbNow(tx);
   }
 
   /** Chỉ chọn ID cần để lập tập khóa sơ bộ hoặc tìm đích realtime, không cấp quyền. */
@@ -300,10 +299,7 @@ export class ChatRepository {
 
   /** Token MVCC ngắn hạn ngăn worker cũ xác nhận thế hệ cleanup vừa được writer muộn mở lại. */
   async snapshotVersion(id: string, tx?: DatabaseTransaction): Promise<string | undefined> {
-    const [row] = await (tx ?? this.db).$queryRaw<
-      Array<{ version: string }>
-    >`SELECT xmin::text AS version FROM listing_card_snapshots WHERE id=${id}::uuid`;
-    return row?.version;
+    return xminVersion(tx ?? this.db, "listing_card_snapshots", id);
   }
 
   /** Cập nhật snapshot do service chọn, giữ source ref chỉ trong thời gian staging. */

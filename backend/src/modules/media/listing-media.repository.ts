@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../../generated/prisma/client";
 import type { DatabaseTransaction } from "../../shared/database/prisma";
 import { lockResources } from "../../shared/database/locks";
+import { dbNow } from "../../shared/database/sql";
 import { queueMediaCleanup } from "./media-cleanup-event";
 
 export class ListingMediaRepository {
@@ -28,9 +29,7 @@ export class ListingMediaRepository {
 
   /** Dùng thời gian thực database sau khi chờ khóa, kể cả hết hạn đúng biên. */
   async now(tx: DatabaseTransaction): Promise<Date> {
-    const [row] = await tx.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS now`;
-    if (!row) throw new Error("Database clock unavailable");
-    return row.now;
+    return dbNow(tx);
   }
 
   /** Đọc lại sở hữu và trạng thái trong transaction thay đổi. */

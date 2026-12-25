@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma/client";
 import type { DatabaseTransaction } from "../../shared/database/prisma";
 import { lockResources } from "../../shared/database/locks";
+import { dbNow } from "../../shared/database/sql";
 import { visibleUserWhere } from "../user";
 
 export const listingProjection = {
@@ -115,9 +116,7 @@ export class ListingRepository {
 
   /** Dùng thời gian thực của database sau khi khóa thay vì thời điểm bắt đầu transaction. */
   async now(tx: DatabaseTransaction): Promise<Date> {
-    const [row] = await tx.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS now`;
-    if (!row) throw new Error("Database clock unavailable");
-    return row.now;
+    return dbNow(tx);
   }
 
   /** Dùng điều kiện keyset ghép, không yêu cầu hàng biên còn tồn tại. */

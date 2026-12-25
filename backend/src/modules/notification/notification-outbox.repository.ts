@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Prisma, type PrismaClient } from "../../generated/prisma/client";
 import type { DatabaseTransaction } from "../../shared/database/prisma";
+import { dbNow } from "../../shared/database/sql";
 import { visibleUserWhere } from "../user";
 import { OutboxConsumerRepository } from "../../jobs/outbox-consumer.repository";
 
@@ -153,15 +154,13 @@ export class NotificationOutboxRepository {
       });
       groupedId = existing?.id;
     }
-    const clock = await tx.$queryRaw<Array<{ now: Date }>>`SELECT clock_timestamp() AS now`;
+    const clock = await dbNow(tx);
     const previous = await tx.notification.aggregate({
       where: { recipientId: intent.recipientId },
       _max: { updatedAt: true },
     });
     // Recipient lock và +1 ms tạo event boundary riêng cho cả burst trong một mili giây.
-    const now = new Date(
-      Math.max(clock[0].now.getTime(), (previous._max.updatedAt?.getTime() ?? 0) + 1),
-    );
+    const now = new Date(Math.max(clock.getTime(), (previous._max.updatedAt?.getTime() ?? 0) + 1));
     if (groupedId) {
       await tx.notification.update({
         where: { id: groupedId },
