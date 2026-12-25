@@ -1,103 +1,94 @@
-# BACKEND STRUCTURE — Looply (Đồ án 1)
+﻿# BACKEND STRUCTURE — Looply (Academic Phase 1)
 
-## Mục tiêu
-Tổ chức Express.js + TypeScript theo **Modular Monolith**, phân tách trách nhiệm để dễ mở rộng, kiểm thử và bảo trì. Đây là cấu trúc định hướng; chỉ tạo file khi chức năng thực sự cần.
+## Goal
+Organize Express.js + TypeScript as **Modular Monolith**, separating responsibilities for extension, testing, maintenance. Directional structure; create files only when functionality truly needs them.
 
 ```text
 backend/
 ├── prisma/
-│   ├── schema.prisma             # Mô hình dữ liệu Prisma
-│   ├── migrations/               # Migration có kiểm soát
-│   └── seed.ts                   # Dữ liệu mẫu nếu cần
+│   ├── schema.prisma             # Prisma data model
+│   ├── migrations/               # Controlled migrations
+│   └── seed.ts                   # Sample data when needed
 ├── src/
-│   ├── app.ts                    # Khởi tạo Express, middleware, mount routes
-│   ├── server.ts                 # Khởi chạy HTTP và realtime, shutdown
-│   ├── bootstrap.ts              # Ghép app, logger, Prisma và HTTP server
-│   ├── features.ts               # Composition root ghép public services, providers, routers và cleanup
-│   ├── runtime/                  # Lifecycle startup/shutdown, không đọc environment
-│   ├── config/                   # Đọc và xác thực cấu hình môi trường
-│   ├── development/              # Inspector fake OTP opt-in: config, read-only reader và listener riêng
+│   ├── app.ts                    # Initialize Express, middleware, mount routes
+│   ├── server.ts                 # Start HTTP + realtime, shutdown
+│   ├── bootstrap.ts              # Compose app, logger, Prisma, HTTP server
+│   ├── features.ts               # Composition root for public services, providers, routers, cleanup
+│   ├── runtime/                  # Startup/shutdown lifecycle, never reads env
+│   ├── config/                   # Read + validate environment config
+│   ├── development/              # Opt-in fake OTP inspector: config, read-only reader, separate listener
 │   ├── shared/
-│   │   ├── database/             # Prisma client/adapter, quản lý kết nối
-│   │   ├── errors/               # Lỗi ứng dụng và xử lý lỗi chung
-│   │   ├── http/                 # Serialization Decimal và contract cursor chung
+│   │   ├── database/             # Prisma client/adapter, connection management
+│   │   ├── errors/               # App errors and shared error handling
+│   │   ├── http/                 # Decimal serialization and shared cursor contract
 │   │   ├── middleware/           # Auth request, validation, error handling
-│   │   ├── logger/               # Logging có kiểm soát dữ liệu nhạy cảm
-│   │   ├── utils/                # Tiện ích thực sự dùng chung
-│   │   └── types/                # Kiểu dùng chung
+│   │   ├── logger/               # Logging with sensitive-data control
+│   │   ├── utils/                # Truly shared utilities
+│   │   └── types/                # Shared types
 │   ├── modules/
 │   │   ├── auth/
 │   │   ├── user/
 │   │   ├── listing/
 │   │   ├── media/
-│   │   ├── chat/                 # Conversation, message, đề xuất giao dịch
+│   │   ├── chat/                 # Conversation, message, transaction proposals
 │   │   ├── notification/
-│   │   └── reminder/             # Chỉ tạo backend logic nếu thực sự cần
-│   ├── realtime/                # Socket.IO setup, xác thực, kết nối
-│   ├── jobs/                    # Hạ tầng outbox claim/lease/retry và vòng poll không chồng lấn
-│   └── routes/                  # Router tổng hợp hoặc health endpoint
-├── tests/                       # Integration/E2E và test helpers
-│   ├── api/                     # HTTP integration với dependency test, không mở database
-│   ├── integration/             # Database integration riêng trên looply_test
-│   └── helpers/                 # App factory, fixture và connection guard cho test
-├── scripts/inspect-otp.cjs       # CLI Development riêng; không thuộc build/API công khai
-├── README.md                    # Cấu hình, chạy và kiểm chứng Backend Core
+│   │   └── reminder/             # Backend logic only if truly needed
+│   ├── realtime/                 # Socket.IO setup, auth, connection
+│   ├── jobs/                     # Outbox claim/lease/retry infra + non-overlapping poll loop
+│   └── routes/                   # Aggregate router or health endpoint
+├── tests/                        # Integration/E2E and test helpers
+│   ├── api/                      # HTTP integration with test dependencies, no DB
+│   ├── integration/              # Separate DB integration on looply_test
+│   └── helpers/                  # App factory, fixtures, connection guard
+├── scripts/inspect-otp.cjs       # Separate Development CLI; not part of public build/API
+├── README.md                     # Configuration, run, Backend Core verification
 ├── .env.example
 ├── package.json
 ├── tsconfig.json
-├── vitest.config.ts             # Unit tests trong src/
-├── vitest.api.config.ts         # HTTP integration trong tests/api/
-└── vitest.integration.config.ts # Database integration trong tests/integration/
+├── vitest.config.ts              # Unit tests in src/
+├── vitest.api.config.ts          # HTTP integration in tests/api/
+└── vitest.integration.config.ts  # DB integration in tests/integration/
 ```
 
-## Cấu trúc bên trong một module
+## Module Layout
 
-Notification hiện có service quản lý, source service chọn recipient, repositories quản lý/outbox,
-worker, presence và events; public composition tại `modules/notification/index.ts`.
-Composition root nối presence với Chat producer và cùng Socket.IO gateway; Chat/Listing không
-chứa logic lưu/quản lý Notification. Worker tái sử dụng vòng poll tại `jobs/`.
+Notification has management service, source services selecting recipients, management/outbox repositories, worker, presence, events; public composition at `modules/notification/index.ts`. Composition root connects presence with Chat producer and same Socket.IO gateway; Chat/Listing don't contain Notification persistence/management logic. Worker reuses `jobs/` poll loop.
 
 ```text
 modules/<module>/
-├── <module>.routes.ts            # Khai báo endpoint, middleware
-├── <module>.controller.ts        # Nhận request, trả response
-├── <module>.service.ts           # Điều phối nghiệp vụ và quy tắc
-├── <module>.repository.ts        # Truy cập dữ liệu khi cần
-├── <module>.schema.ts            # Zod validation cho đầu vào
-├── <module>.types.ts             # Kiểu dữ liệu của module
-└── *.spec.ts                     # Unit test gần mã nguồn
+├── <module>.routes.ts            # Declare endpoints, middleware
+├── <module>.controller.ts        # Receive request, return response
+├── <module>.service.ts           # Coordinate business logic + rules
+├── <module>.repository.ts        # Data access when needed
+├── <module>.schema.ts            # Zod input validation
+├── <module>.types.ts             # Module data types
+└── *.spec.ts                     # Unit tests beside source
 ```
-Không bắt buộc mỗi module phải có đủ mọi file. Với module phức tạp, tách tiếp theo tính năng (`sessions/`, `otp/`, `conversations/`, `messages/`, `proposals/`...), giữ cùng nguyên tắc phân lớp; **không dồn toàn bộ module vào một file lớn**.
 
-Auth đặt bốn service Identity, Session, Credential và OTP tại gốc module, với các nhóm `redis/`, `security/`, `providers/` và `http/`. File `auth.module.ts` ghép các thành phần Auth. User sở hữu profile/relations, `deletion/`, avatar service và HTTP handlers. Media sở hữu processor, object store và lifecycle metadata cho avatar, Listing và Chat.
+- Not every module needs every file. Complex modules split further by feature (`sessions/`, `otp/`, `conversations/`, `messages/`, `proposals/`...), keeping layering; never put whole module in one large file.
+- Auth places Identity, Session, Credential, OTP services at module root, with `redis/`, `security/`, `providers/`, `http/` groups. `auth.module.ts` composes Auth components.
+- User owns profile/relations, `deletion/`, avatar service, HTTP handlers. Media owns processor, object store, lifecycle metadata for avatar, Listing, Chat.
+- Public interfaces at `modules/*/index.ts`. Composition root composes module-specific repositories/providers; cross-module business via public API. Username validation = User; credential/OTP/session = Auth. Shared keeps HTTP helpers, typed DTO middleware to controllers, principal shape, resource locking.
+- `modules/user/username.ts` is a public entry for username rules, independent of service/HTTP/Auth. Auth imports it directly to avoid runtime cycle `auth.schema -> user/index -> UserService -> auth/index -> auth.schema`; other User business uses `user/index.ts`.
+- Cleanup coordinator lives in `user/deletion/deletion.worker.ts`; never edits/deletes Chat Message or Chat Media. Calls public Auth/Media cleanup services in the same transaction completing User lifecycle. Media owns storage/asset cleanup; `jobs/` owns only outbox/lease/poll infra. Storage side effects outside transaction, recorded via media state/outbox for retry. Runtime gets separate lifecycle hooks for Redis/worker, never reads env; `server.ts` reads/validates config. HTTP tests with real DB live in `tests/integration/`; `tests/api/` remains Core HTTP tests without DB.
 
-Public interfaces nằm ở `modules/*/index.ts`. Composition root ghép repositories/providers riêng của từng module, còn nghiệp vụ liên module đi qua public API. Username validation thuộc User, credential/OTP/session thuộc Auth. Shared giữ HTTP helpers, middleware truyền DTO có kiểu tới controller, principal shape và resource locking.
+## Subsystem Details
 
-`modules/user/username.ts` là public entry riêng cho quy tắc username, không phụ thuộc service/HTTP/Auth. Auth nhập trực tiếp entry này để tránh vòng runtime `auth.schema -> user/index -> UserService -> auth/index -> auth.schema`; các nghiệp vụ User khác dùng `user/index.ts` như trước.
+- **Media:** `listing-media.service/repository.ts` for image primitives; `listing-manifest.service.ts` owns final membership/cover/detach/delivery; `listing-image.ts` decodes/creates renditions; `listing-upload.*` for HTTP upload/cancel. `media-cleanup-event.ts` dedupes outbox; `media-object-keys.ts` defines versioned renditions; `media-orphan-recovery.service.ts` reconciles local inventory with metadata. Public services export via `media/index.ts`; `features.ts` composes dependencies. `chat-media.service/repository.ts` reuses processor/storage, owns CHAT upload, Conversation scope, TEMP cleanup; no second image pipeline.
+- **Chat:** `conversation.service.ts`, `message.service.ts`, `proposal.service.ts` share membership/session port in `chat-access.ts`. `chat.repository.ts` holds queries; `chat.dto.ts` creates safe projections; `chat-policy.ts` holds pure cursor/retention; `chat-retention.service.ts` revokes snapshots + coordinates cleanup. `chat.routes/controller/schema.ts` separates HTTP; `chat.validation.ts` keeps URL + raw parser checks before upload. `realtime/chat.gateway.ts` uses REST services and rechecks permission per emit. `chat.module.ts` composes internals; `chat/index.ts` is public entry.
+- **Listing:** `acceptListingTransaction` via `listing/index.ts` owns state transition on Chat accept. Bootstrap attaches Socket.IO, Chat cleanup loop, Notification consumer. Runtime closes websocket before waiting HTTP shutdown. Reminder uses same Auth Redis lifecycle.
+- **Listing files:** `listing.routes/controller/schema.ts` for CRUD/management. `listing.service.ts` owns permission, version, state, transaction. `listing.repository.ts` accesses Listing/Province, Conversation/Proposal evidence, Follow relations, outbox. `listing.dto.ts` serializes public fields; `listing-cursor.ts` My Listings keyset; `listing-search.ts` shared searchTitle normalization with discovery.
+- **Listing discovery:** `listing-discovery.*` separates schema, controller, routes, service, repository. `listing-discovery-cursor.ts` binds query/viewer/scope/asOf/seed. Discovery uses public User predicates for SQL/Prisma and limits rows at DB before DTO. `listing-follow.service.ts` coordinates unique relationship via `listing.repository.ts`, reuses User→Listing locks + session port. Listing calls public `ListingManifestService` for media lifecycle. Unit tests beside module; HTTP/PostgreSQL tests in `tests/integration/listing-crud.test.ts` and `listing-discovery.test.ts`.
+- **Reminder:** `modules/reminder/` places three profile-field policy + Redis opportunity in `reminder.service.ts`. Controller holds HTTP contract + empty body schema. Routes connect auth; public composition at `index.ts`. Module reads profile via `UserService.me` and uses public Auth middleware + same session lifetime. [Lifecycle and API](../api/REMINDER_DESIGN.md).
+- **development/:** never mounted into Express app or Auth/User routes. `server.ts` creates loopback listener only with valid opt-in Development config; reader only reads Redis + compares fake delivery, never alters OTP flow. Config/listener reject Production; CLI not copied into `dist`. Details: [OTP inspector](../../backend/src/development/README.md).
 
-Cleanup coordinator thuộc `user/deletion/deletion.worker.ts`, không sửa/xóa Chat Message hoặc Chat Media; nó gọi public Auth/Media cleanup services, cùng transaction khi hoàn tất lifecycle User. Media sở hữu storage/asset cleanup; `jobs/` chỉ sở hữu hạ tầng outbox/lease/poll. Side effect storage ở ngoài transaction, ghi nhận bằng media state/outbox để retry. Runtime nhận lifecycle hook riêng cho Redis/worker, không đọc environment; `server.ts` là nơi đọc/xác thực cấu hình. Tests HTTP có database thật đặt trong `tests/integration/`; `tests/api/` tiếp tục chỉ chứa Core HTTP tests không mở database.
+## Ownership and Dependency Rules
 
-Media có `listing-media.service/repository.ts` cho primitive ảnh, `listing-manifest.service.ts` sở hữu final membership/cover/detach/delivery, `listing-image.ts` decode/tạo rendition, và `listing-upload.*` cho HTTP upload/cancel. `media-cleanup-event.ts` deduplicate outbox, `media-object-keys.ts` định nghĩa rendition versioned và `media-orphan-recovery.service.ts` đối chiếu local inventory với metadata. Public services export qua `media/index.ts`; `features.ts` ghép dependencies. `chat-media.service/repository.ts` tái sử dụng processor/storage, sở hữu upload CHAT, scope Conversation và cleanup TEMP; không tạo pipeline xử lý ảnh thứ hai.
-
-Chat có `conversation.service.ts`, `message.service.ts` và `proposal.service.ts` dùng chung cổng membership/session ở `chat-access.ts`. `chat.repository.ts` chứa query, `chat.dto.ts` tạo projection an toàn, `chat-policy.ts` giữ cursor/retention thuần, `chat-retention.service.ts` thu hồi snapshot và điều phối cleanup. `chat.routes/controller/schema.ts` tách HTTP, còn `chat.validation.ts` giữ kiểm tra URL và raw parser trước upload. `realtime/chat.gateway.ts` dùng các service REST và kiểm tra lại quyền mỗi lần phát. `chat.module.ts` ghép nội bộ và `chat/index.ts` là public entry.
-
-Listing cung cấp `acceptListingTransaction` qua `listing/index.ts` để sở hữu chuyển trạng thái khi Chat accept. Bootstrap gắn Socket.IO, vòng cleanup Chat và consumer Notification. Runtime đóng websocket trước khi đợi HTTP shutdown. Reminder dùng cùng vòng đời Redis của Auth.
-
-Listing có `listing.routes/controller/schema.ts` cho CRUD/management. `listing.service.ts` quản lý quyền, version, trạng thái và transaction. `listing.repository.ts` truy cập Listing/Province, dữ kiện Conversation/Proposal, quan hệ Follow và outbox. `listing.dto.ts` serialize public fields, `listing-cursor.ts` quản lý keyset My Listings, `listing-search.ts` chuẩn hóa searchTitle dùng chung với discovery.
-
-`listing-discovery.*` tách schema, controller, routes, service và repository. `listing-discovery-cursor.ts` gắn query/viewer/scope/asOf/seed. Discovery dùng public User predicates cho SQL/Prisma và giới hạn số hàng ở database trước khi tạo DTO. `listing-follow.service.ts` điều phối quan hệ unique qua `listing.repository.ts`, tái sử dụng khóa User→Listing và cổng phiên. Listing gọi public `ListingManifestService` cho vòng đời media. Unit tests nằm cạnh module. HTTP/PostgreSQL tests nằm ở `tests/integration/listing-crud.test.ts` và `listing-discovery.test.ts`.
-
-`development/` không được mount vào Express app hoặc Auth/User routes. `server.ts` chỉ tạo listener loopback khi config Development opt-in hợp lệ; reader chỉ đọc Redis và đối chiếu fake delivery, không sửa OTP flow. Config/listener từ chối Production; CLI không được sao chép vào `dist`. Chi tiết và hướng dẫn thuộc [OTP inspector](../../backend/src/development/README.md).
-
-## Quy tắc sở hữu và phụ thuộc
-
-`modules/reminder/` đặt policy ba trường hồ sơ và lượt Redis trong `reminder.service.ts`. Controller giữ contract HTTP và schema body rỗng. Routes nối xác thực, composition public nằm ở `index.ts`. Module đọc hồ sơ qua `UserService.me` và dùng public Auth middleware cùng thời hạn phiên. [Lifecycle và API](../api/REMINDER_DESIGN.md).
-
-- `routes → controller → service → repository`; controller mỏng, nghiệp vụ ở service, repository không chứa quy tắc HTTP.
-- Module sở hữu dữ liệu và nghiệp vụ của mình; tương tác module khác qua public service/interface, không truy cập tùy tiện repository nội bộ.
-- Auth sở hữu OTP/credential/session; User sở hữu hồ sơ/follow/block; Listing sở hữu bài đăng/trạng thái; Chat sở hữu hội thoại/tin nhắn/đề xuất; Media sở hữu xử lý tệp; Notification sở hữu thông báo.
-- `shared/` chỉ chứa thành phần dùng chung thật sự, không trở thành nơi chứa nghiệp vụ của mọi module.
-- Middleware xác thực không thay thế kiểm tra quyền sở hữu tài nguyên ở service.
-- Tách side effect (SMS, email, storage, socket) sau interface phù hợp để dễ mock/test; không ghi log mật khẩu, OTP, token.
-- API, database schema và cấu trúc thực tế phải khớp yêu cầu đã duyệt; thay đổi migration phải an toàn cho dữ liệu.
-- Unit test đặt cạnh module; integration test sử dụng database **riêng** và không chạy thao tác phá hủy trên database dev/prod.
+- `routes → controller → service → repository`; thin controller, business in service, repository contains no HTTP rules.
+- Module owns its data/business; other modules interact via public service/interface, never arbitrary internal repository access.
+- Auth owns OTP/credential/session; User owns profile/follow/block; Listing owns listing/state; Chat owns conversation/message/proposal; Media owns file processing; Notification owns notifications.
+- `shared/` contains only truly shared components; never a dumping ground for module business logic.
+- Auth middleware never replaces resource ownership checks in service.
+- Side effects (SMS, email, storage, socket) behind suitable interfaces for mocking/testing; never log passwords, OTPs, tokens.
+- API, DB schema, actual structure must match approved requirements; migration changes must be data-safe.
+- Unit tests beside module; integration tests use **separate** database; never destructive operations on dev/prod.

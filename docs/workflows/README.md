@@ -1,14 +1,14 @@
-# Workflows
+﻿# Workflows
 
-Đọc [`DEVELOPMENT_WORKFLOW.md`](DEVELOPMENT_WORKFLOW.md) để áp dụng Lean Development Workflow; dùng lại nội dung đã biết nếu chưa thay đổi. Chỉ mở hướng dẫn chi tiết cần dùng, không bắt buộc đọc tất cả tài liệu sau cho mỗi nhiệm vụ:
+Read [`DEVELOPMENT_WORKFLOW.md`](DEVELOPMENT_WORKFLOW.md) for Lean Development Workflow; reuse known info while current. Open only needed phase guide; no need read every document:
 
-1. [`ANALYSIS.md`](ANALYSIS.md) — xác định yêu cầu.
-2. [`DESIGN.md`](DESIGN.md) — thiết kế giải pháp.
-3. [`IMPLEMENTATION.md`](IMPLEMENTATION.md) — triển khai.
-4. [`TESTING.md`](TESTING.md) — kiểm thử.
-5. [`REVIEW.md`](REVIEW.md) — rà soát.
-6. [`COMPLETION.md`](COMPLETION.md) — xác nhận và bàn giao ngắn.
+1. [`ANALYSIS.md`](ANALYSIS.md) — clarify requirements.
+2. [`DESIGN.md`](DESIGN.md) — design solution.
+3. [`IMPLEMENTATION.md`](IMPLEMENTATION.md) — implement.
+4. [`TESTING.md`](TESTING.md) — verify.
+5. [`REVIEW.md`](REVIEW.md) — review.
+6. [`COMPLETION.md`](COMPLETION.md) — confirm + hand off.
 
-Nếu không đạt điều kiện chuyển bước, quay lại giai đoạn phù hợp; không đánh dấu chức năng hoàn thành khi chưa có bằng chứng.
+If exit criteria not met, return to relevant phase. Never mark function complete without evidence.
 
-[`CI.md`](CI.md) mô tả Backend CI trên GitHub Actions, database test riêng, thứ tự kiểm tra và giới hạn kiểm chứng local.
+[`CI.md`](CI.md) describes Backend CI on GitHub Actions, isolated test database, check order, local verification limits.

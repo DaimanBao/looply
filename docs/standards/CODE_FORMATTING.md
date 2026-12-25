@@ -1,26 +1,26 @@
-# Quy chuẩn formatting và comment
+﻿# Code Formatting and Comments
 
-Áp dụng cho code do Looply sở hữu ở Backend, Frontend, utilities và tests. Tổ chức Angular theo [Frontend Structure](../structures/FRONTEND_STRUCTURE.md); không thay đổi logic hoặc kiến trúc chỉ để chuẩn hóa trình bày.
+Applies to Looply-owned Backend, Frontend, utility, test code. Follow [Frontend Structure](../structures/FRONTEND_STRUCTURE.md); never change logic/architecture for formatting alone.
 
-## Định dạng code
+## Code Formatting
 
-- Dùng UTF-8, indentation hai dấu cách; spacing, line breaks và dòng trống nhất quán. Giữ một dòng trống giữa các method.
-- Không nén nhiều statement hoặc method vào một dòng. Xuống dòng cho object, callback và biểu thức dài để dễ đọc.
-- Dùng Prettier đã có trong `frontend/node_modules`, không cài thêm dependency: `node frontend/node_modules/prettier/bin/prettier.cjs --write <files>` từ repository root. Backend và scripts dùng `--print-width 100 --end-of-line lf`, giữ dấu nháy kép mặc định; Frontend dùng cấu hình `frontend/.prettierrc` (100 ký tự, nháy đơn, parser Angular cho HTML).
-- Chỉ format file thực sự thuộc phạm vi nhiệm vụ. Không sửa generated code, third-party code, lockfile hoặc migration lịch sử. Với Prisma/SQL, chỉ đổi trình bày/comment khi cần, giữ nguyên semantics và cú pháp.
+- UTF-8 + two-space indentation. Consistent spacing, line breaks, blank lines; one blank line between methods.
+- Never put multiple statements/methods on one line. Break long objects, callbacks, expressions for readability.
+- Use existing Prettier in `frontend/node_modules`; add no dependencies: `node frontend/node_modules/prettier/bin/prettier.cjs --write <files>` from repository root. Backend + scripts use `--print-width 100 --end-of-line lf` with default double quotes; Frontend uses `frontend/.prettierrc` (100 chars, single quotes, Angular parser for HTML).
+- Format only in-scope files. Never edit generated/third-party code, lockfiles, historical migrations. For Prisma/SQL, change formatting/comments only when needed, preserving semantics/syntax.
 
-## Comment
+## Comments
 
-- Comment/JSDoc/TSDoc do dự án sở hữu và comment mới ở Backend/Frontend viết bằng tiếng Việt; mô tả mục đích, quy tắc hoặc lý do hữu ích.
-- Giữ nguyên identifiers, API names, error codes và thuật ngữ kỹ thuật cần thiết. Không dịch license header, generated comment hoặc machine-readable directive như `@ts-expect-error`, `eslint-disable`, `prettier-ignore`.
-- Tuân thủ yêu cầu comment hàm tại [AGENTS.md](../../AGENTS.md); không thêm comment dư thừa hoặc xóa giải thích hữu ích.
+- Project-owned + new Backend/Frontend comments, JSDoc, TSDoc in Vietnamese. Explain useful purpose, rules, rationale.
+- Preserve identifiers, API names, error codes, necessary technical terms. Never translate license headers, generated comments, machine-readable directives such as `@ts-expect-error`, `eslint-disable`, `prettier-ignore`.
+- Follow function-comment requirements in [AGENTS.md](../../AGENTS.md); avoid redundant comments, keep useful explanations.
 
 ## Angular
 
-- Page có giao diện dùng `templateUrl`. Tách template dài và style nhiều dòng thành `.html`/`.scss` cạnh file `.ts`; template component rất ngắn hoặc test host có thể giữ inline.
-- Giữ tên file và cấu trúc feature hiện có khi đã đúng trách nhiệm. Chỉ tạo `.scss` khi có style riêng, `.spec.ts` khi có test có ý nghĩa; không tạo file rỗng để đủ bộ.
-- Giữ nguyên binding, routing, API integration, Signals, RxJS và SSR/hydration. Không thêm abstraction hoặc sửa nghiệp vụ trong nhiệm vụ formatting.
+- UI pages use `templateUrl`. Move long templates + multiline styles to adjacent `.html`/`.scss` files; very short component templates/test hosts may remain inline.
+- Preserve existing filenames + feature structure when responsibilities correct. Add `.scss` only for component-specific styles, `.spec.ts` only for meaningful tests; never create empty files to complete a set.
+- Preserve bindings, routing, API integration, Signals, RxJS, SSR/hydration. No abstractions/business-behavior changes in formatting tasks.
 
-## Kiểm chứng
+## Verification
 
-Theo [Testing](../workflows/TESTING.md): thay đổi thuần formatting/comment chỉ cần review diff và `git diff --check`, không cần regression tests Backend. Sau tách file Angular, chạy build một lần và targeted component tests cho template bị ảnh hưởng; không mặc định full suite hoặc browser E2E. Không chạy lại kiểm tra đã PASS nếu trạng thái liên quan chưa đổi.
+Follow [Testing](../workflows/TESTING.md): formatting/comment-only changes require diff review + `git diff --check`, not Backend regression tests. After splitting Angular files, run one build + targeted tests for affected templates; don't default to full suite/browser E2E. Don't rerun still-valid checks whose relevant state unchanged.

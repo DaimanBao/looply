@@ -1,44 +1,47 @@
-# Quy trình phát triển Looply — Đồ án 1
+﻿# Looply — Development Workflow (Academic Phase 1)
 
-## Mục đích
-Áp dụng Lean Development Workflow: giữ chất lượng implementation, testing, security và maintainability, giảm thao tác không tạo thêm bằng chứng. Thực hiện theo phần việc có thể kiểm chứng trong phạm vi Đồ án 1.
+## Purpose
 
-## Context và triển khai
+Lean Development Workflow maintaining implementation quality, testing, security, maintainability while avoiding work adding no evidence. Verify work within Academic Phase 1 scope.
 
-- Chỉ đọc quy tắc áp dụng và tài liệu, code, test, contract liên quan trực tiếp. Tìm kiếm có mục tiêu theo file, symbol hoặc nơi sử dụng; không quét toàn repository theo mặc định.
-- Dùng lại nội dung đã biết trong phiên nếu chưa thay đổi; chỉ đọc lại khi có thay đổi hoặc thiếu thông tin cần thiết.
-- Xác định ngắn gọn phạm vi ảnh hưởng, ranh giới trách nhiệm và cách kiểm chứng trước khi sửa. Yêu cầu rõ thì triển khai ngay; không bắt buộc kế hoạch dài, báo cáo hoặc file đầu ra riêng cho từng giai đoạn.
-- Không refactor ngoài phạm vi, mở rộng tính năng hoặc tự thay đổi nghiệp vụ, công nghệ, kiến trúc.
-- Chỉ hỏi khi có blocker hoặc quyết định cần phê duyệt; tiếp tục phần độc lập đã được cho phép trong khi chờ.
+## Context and Implementation
 
-## Các bước kiểm soát chất lượng
+- Read only applicable rules + directly relevant docs, code, tests, contracts. Search specific file/symbol/usage; never scan repo by default.
+- Reuse info established in session unless changed or required details missing.
+- Before editing, briefly identify impact, responsibility boundaries, verification. Implement clear requests directly; no long plans/reports/separate phase artifacts required.
+- Never refactor out of scope, expand features, or change business rules/technologies/architecture alone.
+- Ask only for blockers/decisions needing approval. Continue authorized independent work while waiting.
 
-Luồng mặc định: **Implement → Targeted Tests → Final Self-Review → Fix → PR/CI**. Agent tự review diff cuối trong cùng nhiệm vụ, sửa lỗi phát hiện và chỉ kiểm chứng lại phần bị ảnh hưởng; không cần prompt review thứ hai. PR/push tuân theo quyền Git đã được cấp, không tự merge.
+## Quality Workflow
 
-1. [ANALYSIS](ANALYSIS.md): làm rõ yêu cầu và tiêu chí chấp nhận.
-2. [DESIGN](DESIGN.md): xác định giải pháp phù hợp yêu cầu và kiến trúc.
-3. [IMPLEMENTATION](IMPLEMENTATION.md): triển khai code và kiểm tra cơ bản.
-4. [TESTING](TESTING.md): chạy và ghi nhận kết quả kiểm thử thực tế.
-5. [REVIEW](REVIEW.md): rà soát nghiệp vụ, cấu trúc, bảo mật, chất lượng.
-6. [COMPLETION](COMPLETION.md): xác nhận hoàn thành và cập nhật tài liệu.
+Default: **Implement → Targeted Tests → Final Self-Review → Fix → PR/CI**. Review final diff in same task, fix discovered issues, rerun only affected checks. No second review prompt. PR/push follow granted Git permissions; no merge without approval.
 
-Đây là các trách nhiệm cần đáp ứng, không phải sáu lượt báo cáo/phê duyệt. Có thể gộp phân tích, thiết kế và triển khai khi yêu cầu rõ. Chỉ đọc hướng dẫn chi tiết cần dùng, không bắt buộc đọc toàn bộ workflow mỗi nhiệm vụ.
+1. [ANALYSIS](ANALYSIS.md): clarify requirements + acceptance criteria.
+2. [DESIGN](DESIGN.md): choose solution fitting requirements/architecture.
+3. [IMPLEMENTATION](IMPLEMENTATION.md): implement + basic checks.
+4. [TESTING](TESTING.md): run tests + record actual results.
+5. [REVIEW](REVIEW.md): review business behavior, architecture, security, quality.
+6. [COMPLETION](COMPLETION.md): confirm completion + update docs.
 
-## Quy tắc chuyển bước
-- Chỉ chuyển bước khi đầu ra và điều kiện hoàn thành của giai đoạn hiện tại đạt yêu cầu.
-- Thiếu thông tin hoặc quyết định nghiệp vụ quan trọng: báo rõ để làm rõ, không tự suy đoán.
-- Phát hiện lỗi hoặc sai lệch: quay về giai đoạn liên quan để sửa, sau đó kiểm thử và review lại phần bị ảnh hưởng.
-- Không xem việc viết xong code là hoàn thành; phải có bằng chứng chạy/test phù hợp.
-- Không bỏ qua trách nhiệm kiểm soát chất lượng; dùng lại kết quả kiểm chứng còn hiệu lực theo [TESTING](TESTING.md), không khởi động lại toàn bộ quy trình khi chỉ một phần bị ảnh hưởng.
+Responsibilities, not six required report/approval rounds. Combine analysis/design/implementation when request clear. Read detailed guidance only when needed; every task needn't read whole workflow.
 
-## Kiểm chứng và tài liệu
+## Phase Transitions
 
-- Áp dụng [Risk-Based Targeted Testing](TESTING.md); không mặc định full suite local hoặc lặp kết quả PASS còn hiệu lực.
-- Chỉ cập nhật tài liệu sở hữu nội dung thực sự thay đổi theo [Documentation Guide](../DOCUMENTATION_GUIDE.md); không đồng bộ hàng loạt hoặc tạo báo cáo trung gian không cần thiết.
-- Documentation-only: kiểm tra Markdown, liên kết liên quan và `git diff --check`; không chạy unit/integration/API tests hoặc build. Nếu thay đổi contract hay nội dung thực thi trong tài liệu, bổ sung kiểm tra đặc tả/nội dung tương ứng.
-- Formatting/comment theo [Code Formatting](../standards/CODE_FORMATTING.md): review diff để bảo đảm không đổi logic; không chạy riêng test Backend. Nếu tách template/style Angular, chạy build một lần và targeted tests cho component bị ảnh hưởng, không mặc định full suite/E2E.
+- Advance only when current-phase outputs + exit criteria met.
+- Missing info/consequential business decision: report question; never guess.
+- Defect/discrepancy: return to relevant phase, fix, retest + review affected work.
+- Finished code alone ≠ completion; provide suitable execution/test evidence.
+- Meet all quality responsibilities. Reuse valid verification from TESTING; don't restart whole workflow when only part affected.
 
-## Phạm vi và báo cáo
-- Tuân thủ [TECH_STACK](../TECH_STACK.md), yêu cầu chức năng và tài liệu cấu trúc tương ứng; chỉ triển khai phạm vi Đồ án 1.
-- Cập nhật tiến độ ngắn khi có phát hiện, blocker hoặc đổi hướng đáng kể; không thuật lại từng thao tác. Bàn giao cuối gồm thay đổi chính, kiểm tra/kết quả, rủi ro/tồn đọng và PR nếu có. Phân biệt kết quả local, CI và chưa chạy; không bịa kết quả.
-- Không tự push, merge hoặc thực hiện thao tác phá hủy dữ liệu khi chưa được phép.
+## Verification and Documentation
+
+- Apply [Risk-Based Targeted Testing](TESTING.md); never default local full suite or repeat still-valid PASS results.
+- Update only owning docs whose content actually changed per [Documentation Guide](../DOCUMENTATION_GUIDE.md). Never bulk-sync docs/create unnecessary interim reports.
+- Documentation-only changes: check Markdown, relevant links, `git diff --check`; no unit/integration/API tests/builds. If docs change contract/executable instructions, add corresponding spec/content check.
+- Formatting/comments: review diff for behavior changes; no separate Backend test. If splitting Angular templates/styles, run one build + targeted tests for affected components, not full suite/E2E by default.
+
+## Scope and Reporting
+
+- Follow [TECH_STACK](../TECH_STACK.md), functional requirements, relevant structure docs; implement only Academic Phase 1.
+- Concise progress updates for findings, blockers, major direction changes; don't narrate every action. Final handoff covers key changes, checks/results, risks/open items, PR if applicable. Distinguish local/CI/unrun checks; never invent results.
+- No push/merge/destructive data ops without authorization.

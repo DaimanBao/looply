@@ -1,59 +1,59 @@
-# TỔNG QUAN DỰ ÁN LOOPLY
+﻿# Looply Project Overview
 
-> **Mục đích:** Giúp người đọc và AI Agent nắm nhanh bài toán, mục tiêu và phạm vi **Đồ án 1**. Chi tiết nghiệp vụ, công nghệ và quy trình thuộc các tài liệu chuyên trách.
+> **Purpose:** Summarize problem, goals, scope of **Academic Phase 1**. Detailed business rules, technology, workflows belong to dedicated docs.
 
-## 1. Giới thiệu và bài toán
+## 1. Product and Problem
 
-**Looply** là nền tảng web kết nối người muốn **bán, trao đổi hoặc cho thuê đồ dùng** với người có nhu cầu. Sản phẩm dành cho cộng đồng rộng rãi, **không giới hạn sinh viên**.
+**Looply** is a web platform connecting people who want to **sell, exchange, or rent everyday items** with people seeking them. Serves general community, **not students alone**.
 
-Looply giải quyết việc thông tin đồ dùng và người có nhu cầu còn phân tán: người dùng có thể đăng bài, khám phá, tìm kiếm, lọc, theo dõi và trao đổi trực tiếp trong ngữ cảnh bài đăng. Trong Đồ án 1, nền tảng **hỗ trợ kết nối và thỏa thuận**, không xử lý thanh toán hoặc bảo đảm việc giao dịch ngoài đời thực.
+Addresses fragmented item/demand info: users post, discover, search, filter, follow, communicate in listing context. Phase 1 **supports connection and agreement**; no payment processing or real-world transaction guarantees.
 
-## 2. Mục tiêu Đồ án 1
+## 2. Phase 1 Goals
 
-- Xây dựng ứng dụng web có **Frontend, Backend và cơ sở dữ liệu tích hợp thực tế**, chạy được và trình diễn được các luồng chính.
-- Tổ chức mã nguồn theo module và trách nhiệm rõ ràng, dễ tìm kiếm, tái sử dụng, kiểm thử, bảo trì và mở rộng.
-- Duy trì **API contract nhất quán** giữa Frontend và Backend; phát triển từng phần và kiểm chứng kết quả thực tế.
+- Build working demonstrable web app with integrated **Frontend, Backend, database**.
+- Organize code by clear modules/responsibilities for discovery, reuse, testing, maintenance, extension.
+- Keep Frontend/Backend **API contract consistent**; develop incrementally + verify actual results.
 
-## 3. Đối tượng và quyền sử dụng tổng quan
+## 3. Users and Access
 
-- **Khách chưa đăng nhập:** Xem danh sách và chi tiết bài đăng công khai; không thực hiện tương tác cần tài khoản.
-- **Người dùng đã đăng nhập:** Đăng và quản lý bài, theo dõi, trò chuyện, quản lý hồ sơ và sử dụng các chức năng tương tác được phép.
-- **Người đăng / người quan tâm:** Là vai trò theo từng tình huống, **không phải hai loại tài khoản riêng**.
+- **Guest:** view public listing lists/details; account-required interactions unavailable.
+- **Authenticated user:** post/manage listings, follow, chat, manage profile, use permitted interactions.
+- **Lister / interested user:** contextual roles, **not separate account types**.
 
-## 4. Phạm vi chức năng
+## 4. Functional Scope
 
-| Nhóm | Chức năng chính |
-| --- | --- |
-| **Auth** | Đăng ký, đăng nhập bằng các phương thức đã thống nhất; xác minh và quản lý phiên. |
-| **User** | Quản lý hồ sơ, thông tin liên hệ và tương tác người dùng. |
-| **Listing** | Đăng, xem, sửa, ẩn/hiện, quản lý trạng thái; tìm kiếm, lọc, theo dõi bài đăng. |
-| **Media** | Quản lý ảnh, video của bài đăng và nội dung liên quan. |
-| **Chat** | Hội thoại theo bài đăng hoặc trực tiếp, hỗ trợ thời gian thực. |
-| **Transaction Proposal** | Tạo và quản lý đề xuất giao dịch theo nghiệp vụ đã thống nhất. |
-| **Notification** | Thông báo sự kiện liên quan, quản lý trạng thái đã đọc. |
-| **Reminder** | Nhắc bổ sung thông tin hồ sơ khi phù hợp, không gây cản trở không cần thiết. |
+| Group | Main functions |
+|---|---|
+| **Auth** | Register/sign in using approved methods; verify identity; manage sessions. |
+| **User** | Manage profiles, contact info, user interactions. |
+| **Listing** | Create, view, edit, hide/show, manage status; search, filter, follow listings. |
+| **Media** | Manage listing photos/videos and related content. |
+| **Chat** | Listing-based or direct conversations with realtime support. |
+| **Transaction Proposal** | Create/manage transaction proposals under approved rules. |
+| **Notification** | Notify relevant events + manage read state. |
+| **Reminder** | Prompt profile info when appropriate without unnecessary interruption. |
 
-Đây là **phạm vi dự kiến**, không phải xác nhận các chức năng đã hoàn thành. Chi tiết và điều kiện nghiệp vụ nằm trong [`requirements/`](requirements/).
+**Planned scope**, not confirmation features complete. Details/conditions: [`requirements/`](requirements/).
 
-## 5. Ngoài phạm vi Đồ án 1
+## 5. Out of Scope for Phase 1
 
-- Hệ thống **Admin hoàn chỉnh** phục vụ xử lý vi phạm, khóa tài khoản và vận hành nâng cao.
-- **Thanh toán trực tuyến**, bảo đảm giao dịch tài chính hoặc thực hiện giao nhận ngoài đời thực.
-- Backend Admin bằng **Java/Spring Boot** và việc tách thành các dịch vụ độc lập.
-- Các tính năng mở rộng chưa được phê duyệt trong yêu cầu Đồ án 1.
+- **Complete Admin system** for moderation, account suspension, advanced operations.
+- **Online payments**, financial transaction guarantees, real-world delivery.
+- Admin Backend in **Java/Spring Boot** or splitting into independent services.
+- Expansion features not approved in Phase 1 requirements.
 
-## 6. Định hướng giải pháp và kết quả mong đợi
+## 6. Solution Direction and Expected Outcome
 
-- Kiến trúc Backend: **Modular Monolith**, phân tách module và các tầng trách nhiệm; Frontend tổ chức theo feature.
-- Ưu tiên **rõ trách nhiệm và khả năng tái sử dụng** hơn số lượng file ít; không dồn nghiệp vụ khác nhau vào một file.
-- Kết quả mong đợi: các luồng chính **chạy được, tích hợp thực tế, dữ liệu nhất quán và có kết quả kiểm thử phù hợp**. Không coi skeleton hoặc mock là chức năng đã hoàn thành.
+- Backend architecture: **Modular Monolith**, separated modules + responsibility layers; organize Frontend by feature.
+- Prioritize **clear responsibility + reuse** over fewer files; never combine unrelated business logic in one file.
+- Expected outcome: core flows **work with real integration, consistent data, appropriate test evidence**. Skeleton/mock ≠ completed feature.
 
-## 7. Tài liệu nguồn cần tham chiếu
+## 7. Source Documents
 
-- [`requirements/FUNCTIONAL_REQUIREMENTS.md`](requirements/FUNCTIONAL_REQUIREMENTS.md) và [`requirements/modules/`](requirements/modules/): yêu cầu và quy tắc nghiệp vụ chi tiết.
-- [`TECH_STACK.md`](TECH_STACK.md): công nghệ, phiên bản và vai trò.
-- [`structures/`](structures/): cấu trúc Root, Backend và Frontend.
-- [`DEVELOPMENT_WORKFLOW.md`](workflows/DEVELOPMENT_WORKFLOW.md) và [`workflows/`](workflows/): quy trình triển khai, kiểm thử và hoàn thành.
-- [`DOCUMENTATION_GUIDE.md`](DOCUMENTATION_GUIDE.md): quy tắc quản lý tài liệu; [`../AGENTS.md`](../AGENTS.md): quy định bắt buộc cho AI Agent.
+- [`requirements/FUNCTIONAL_REQUIREMENTS.md`](requirements/FUNCTIONAL_REQUIREMENTS.md) + [`requirements/modules/`](requirements/modules/): requirements + business rules.
+- [`TECH_STACK.md`](TECH_STACK.md): technologies, versions, roles.
+- [`structures/`](structures/): Root, Backend, Frontend structure.
+- [`DEVELOPMENT_WORKFLOW.md`](workflows/DEVELOPMENT_WORKFLOW.md) + [`workflows/`](workflows/): implementation, testing, completion workflow.
+- [`DOCUMENTATION_GUIDE.md`](DOCUMENTATION_GUIDE.md): doc rules; [`../AGENTS.md`](../AGENTS.md): mandatory agent rules.
 
-**Quy tắc cập nhật:** Chỉ sửa file này khi thay đổi mục tiêu, đối tượng hoặc phạm vi tổng quan; không đưa API chi tiết, cây thư mục, hướng dẫn kiểm thử hay nhật ký tiến độ vào đây.
+**Update rule:** Edit only when overall goals/users/scope change. Never add API details, directory trees, test instructions, or progress logs.

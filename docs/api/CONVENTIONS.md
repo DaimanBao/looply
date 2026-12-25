@@ -1,43 +1,36 @@
-# Quy ước API Backend
+# Backend API Conventions
 
-## Trạng thái contract
+## Contract Status
 
-Mỗi operation trong [OpenAPI](openapi.json) bắt buộc có `x-implementation-status: implemented|planned`. Core/Auth/User, chín operation Listing CRUD/management/ảnh phase 2 và sáu operation Discovery/Follow/public User Listings phase 3 là implemented. Planned có summary bắt đầu `[PLANNED]`, là hợp đồng thiết kế, chưa có route, không phải endpoint hoạt động. Khi triển khai phải đổi classification đồng thời mount route và bổ sung test. Contract regression đối chiếu chính xác toàn bộ routes đã triển khai; local refs/operationId/schema được kiểm tra cho cả hai nhóm. Không dùng planned để bỏ qua kiểm chứng route đã triển khai.
+- Each [OpenAPI](openapi.json) operation declares `x-implementation-status: implemented|planned`. Core/Auth/User, nine Listing CRUD/management/image operations in phase 2, six Discovery/Follow/public User Listings operations in phase 3 implemented. Planned operation summary starts `[PLANNED]`; design contract without route, not active endpoint. On implementation, update classification, mount route, add tests together. Contract regression checks compare implemented routes exactly; local refs, `operationId`, schemas checked for both groups. Planned status doesn't exempt implemented routes from verification.
+- Lifecycle/search/cursor/rollout design: [LISTING_MEDIA_DESIGN.md](LISTING_MEDIA_DESIGN.md); snapshots: [database design](../database/CHAT_SNAPSHOT_DESIGN.md). Never mark Listing/Chat complete.
 
-Thiết kế lifecycle, search/cursor và các giai đoạn triển khai thuộc [LISTING_MEDIA_DESIGN.md](LISTING_MEDIA_DESIGN.md), snapshot thuộc [database design](../database/CHAT_SNAPSHOT_DESIGN.md). Không đánh dấu Listing/Chat hoàn thành.
+## Listing/Media Transport
 
-## Listing/Media transport
+- Public reads accept optional Bearer; invalid tokens → 401. Public predicates enforce owner lifecycle + bidirectional Block. Mutations require ACTIVE; owners can read own HIDDEN listings; DELETED listings have no normal detail/media.
+- Optimistic concurrency uses only `expectedVersion` in PATCH/DELETE bodies based on Listing.version; missing/invalid → 400; stale → 409 `LISTING_VERSION_CONFLICT`. No ETag/If-Match/412/428 for this API. Follow/cancel TEMP doesn't change Listing version.
+- Price Decimal(15,0) and sizeBytes BigInt serialize as decimal strings. Image input ≤10 MiB; video ≤100 MiB/180s. Server verifies MIME/duration. Upload one raw `application/octet-stream` file; no base64/multipart/public storage key/presigned URL.
+- Listing lists return `{data,pagination:{nextCursor}}`, opaque `after` keyset, default limit12/max48; independent of User UUID pagination. Suggestions max 8, no pagination. Responses/media no-store + X-Request-ID; binary errors remain JSON ErrorResponse.
+- Video delivery designed for one bytes Range (206/416); image variants thumbnail/detail WebP. Never serve files via static mount bypassing authorization. Before phase 6 support video returns 503 `MEDIA_VIDEO_UNAVAILABLE`; don't claim acceptance.
+- All errors use existing `components.responses.Error`/ErrorResponse; domain codes documented per operation. Video currently returns 503 MEDIA_VIDEO_UNAVAILABLE; IMAGE Range returns 416.
 
-- Optional Bearer cho public read; token sai trả 401. Public predicate luôn áp owner lifecycle và Block hai chiều. Mutation bắt buộc ACTIVE; owner được đọc HIDDEN của mình, DELETED không có detail/media thường.
-- Optimistic concurrency chỉ dùng `expectedVersion` trong body PATCH/DELETE, tận dụng Listing.version; thiếu/sai 400, stale 409 `LISTING_VERSION_CONFLICT`. Không dùng ETag/If-Match/412/428 cho API này. Follow/cancel TEMP không thay Listing version.
-- Price Decimal(15,0) và sizeBytes BigInt đều serialize decimal string. Image input <=10 MiB, video <=100 MiB/180 giây; MIME/duration do server xác minh. Upload raw application/octet-stream một file, không base64/multipart; không storage key/presigned URL public.
-- Listing lists `{data,pagination:{nextCursor}}`, opaque `after` keyset, default limit12/max48; độc lập pagination UUID của User hiện có. Suggestions tối đa8, không pagination. Response/media no-store, X-Request-ID; binary errors vẫn ErrorResponse JSON.
-- Video delivery dự kiến hỗ trợ một bytes Range (206/416); image variants thumbnail/detail WebP. Không phục vụ file qua static mount bỏ authorization. Video chưa hỗ trợ trước phase6 phải trả 503 `MEDIA_VIDEO_UNAVAILABLE`, không claim đã nghiệm thu.
-- Mọi lỗi dùng cùng `components.responses.Error`/ErrorResponse hiện tại; mã domain được mô tả ở operation. Video hiện trả 503 MEDIA_VIDEO_UNAVAILABLE; IMAGE Range trả 416.
+## General Conventions
 
-## Quy ước chung
+- HTTP contract source [`openapi.json`](openapi.json), OpenAPI 3.1, implemented/planned per operation. Preserve `GET /api/health` response `{ "status": "ok", "service": "looply-backend" }`; liveness check, no per-request DB promise.
+- Every app response includes `X-Request-ID`. Reuse only UUID-form request IDs; replace others with new UUID. Never trust `X-Forwarded-For` without approved reverse-proxy config.
+- Errors `{ "error": { "code": "...", "message": "...", "requestId": "...", "details": [{ "path": "body.field", "code": "..." }] } }`. `details` only for validation errors, no input values. Groups: 400 validation/invalid JSON; 401 authentication; 403 authorization/CORS; 404 not found; 409 conflict; 413 oversized body; 415 unsupported content encoding; 429 rate limit; 500 internal; 503 database unavailable. Never return stack traces, queries, constraint names, DB error content to clients in any environment.
+- Successful responses use explicit DTOs; don't wrap health or return DB models. Serialize monetary decimals as finite strings. Followers/Following/Blocked accept limit `1-100` (default 30), `after` UUID, return `{data,pagination:{nextCursor}}`; sort UUID ascending, fetch one extra row for cursor. Never serialize profile/email/phone/credential data in one public DTO.
+- Validate body/query/params with Zod. `validatedHandler` passes transformed output to typed controllers; preserves Express 5 `req.query` getter behavior. Cross-group input error ordering validates each group in order via shared error shape. Middleware needing separate step before binary parser still uses `validateRequest`. Canonicalize resource-lock UUIDs to lowercase. Features own DTO/controller/routes, mount via `featureRouters`. Routes connect only declared middleware/handlers from owning files.
+- CORS allows only HTTP(S) origins in `CORS_ORIGINS`; default no cross-site origin. Credentials default off. Valid preflight returns 204 without consuming API quota. Rate limits apply to `/api`, incl. health, by direct connection IP; in-memory store per process, resets on restart. Environment settings, not account-suspension policy.
+- Routes used in tests to trigger validation/errors exist only in injected test Routers; not production APIs, never add to OpenAPI.
 
-Nguồn hợp đồng HTTP là [`openapi.json`](openapi.json), OpenAPI 3.1, phân loại implemented/planned theo từng operation. `GET /api/health` giữ nguyên response `{ "status": "ok", "service": "looply-backend" }`; đây là liveness, không cam kết kiểm tra database cho từng request.
+## Auth/User Transport
 
-Mọi response đi qua app có header `X-Request-ID`. Chỉ tái sử dụng request ID có dạng UUID; giá trị khác được thay bằng UUID mới. Server không tin `X-Forwarded-For` khi chưa có cấu hình reverse proxy được duyệt.
-
-Lỗi có dạng `{ "error": { "code": "...", "message": "...", "requestId": "...", "details": [{ "path": "body.field", "code": "..." }] } }`. `details` chỉ có ở lỗi validation, không chứa giá trị đầu vào. Các nhóm lỗi: 400 validation/JSON không hợp lệ, 401 authentication, 403 authorization/CORS, 404 not found, 409 conflict, 413 body quá lớn, 415 content encoding không hỗ trợ, 429 rate limit, 500 internal, 503 database unavailable. Không trả stack trace, query, tên constraint hoặc nội dung lỗi database cho client ở bất kỳ môi trường nào.
-
-Response thành công dùng DTO tường minh, không tự bọc health hoặc trả trực tiếp model database. Decimal tiền chuyển thành chuỗi hữu hạn. Danh sách Followers/Following/Blocked nhận limit 1–100 (mặc định 30), after UUID và trả `{data,pagination:{nextCursor}}`; sort UUID tăng dần, fetch thêm một dòng để quyết định cursor. Profile/email/phone/credential không được serialize chung một DTO công khai.
-
-Validation kiểm tra body/query/params bằng Zod. `validatedHandler` truyền đầu ra đã chuyển đổi trực tiếp cho controller có kiểu, giữ nguyên getter `req.query` của Express 5. Route có thứ tự lỗi giữa các nhóm đầu vào kiểm tra từng nhóm theo thứ tự, dùng chung định dạng lỗi. Middleware cần một bước riêng trước parser nhị phân vẫn dùng `validateRequest`. UUID trong resource lock được canonical hóa lowercase. Feature có DTO/controller/routes riêng và mount qua `featureRouters`. Routes chỉ nối middleware và handler đã khai báo ở file sở hữu.
-
-CORS chỉ cho phép origin HTTP(S) được khai báo trong `CORS_ORIGINS`; mặc định không có origin cross-site nào được phép. Credentials mặc định tắt. Preflight hợp lệ trả 204, không tiêu thụ quota API. Rate limit áp dụng `/api`, kể cả health, theo IP trực tiếp của connection; dùng memory store trong một process, reset khi process khởi động lại. Các tham số là cấu hình môi trường, không phải chính sách khóa tài khoản.
-
-Các route dùng trong test để kích hoạt validation/error chỉ tồn tại trong Router test được inject, không phải API production và không được thêm vào OpenAPI.
-
-## Auth/User transport
-
-- Access Token Bearer chỉ chứa định danh User/session, JWT 15 phút. Server tra AuthSession và User state mỗi lần; thu hồi session có hiệu lực cả với Access Token chưa hết hạn.
-- Refresh Token là opaque secret chỉ đi qua HttpOnly Cookie `looply_refresh`, SameSite=Strict, Path=/api/auth, Secure ở production. Refresh/logout phải có Origin trong allowlist; CORS credentials phải bật đúng origin. Không dùng wildcard hoặc trả refresh token trong JSON.
-- Login/register/refresh trả `{accessToken,expiresIn,status}`. Google challenge trả nonce/challengeId; Angular dùng nonce khi xin credential. OTP chỉ trả challengeId/expiresIn, không trả code; re-auth chỉ trả proof/expiresIn, không trả password hoặc OTP.
-- Request bảo vệ dùng Bearer; `/auth/otp/request`, `/auth/google/challenge` và profile công khai chấp nhận Bearer tùy trường hợp. Protected OTP purposes bắt buộc phiên ACTIVE. Token tùy chọn sai/hết hạn phải bị từ chối, không hạ xuống anonymous để vượt Block.
-- Auth/User response có Cache-Control no-store. Email/phone chỉ nằm trong DTO `/users/me`; profile công khai không chứa verification timestamps, hash hoặc token.
-- Header Origin là do browser gửi; Angular không tự ghi header bị cấm này. Angular giữ JWT trong memory, dùng withCredentials và gộp concurrent refresh thành một request. Chi tiết tích hợp và cấu hình thuộc [Backend README](../../backend/README.md#tích-hợp-angular).
-- Upload avatar dùng raw `application/octet-stream`, không multipart/base64 hoặc đường dẫn storage. Server kiểm tra nội dung, decode và tối ưu ảnh trước khi đổi pointer. GET avatar dùng cùng quyền Profile/Block và không công khai URL storage.
-- Account PENDING_DELETION chỉ dùng GET `/users/me` và DELETE `/users/me/deletion`; đăng nhập không hủy xóa. DELETING/DELETED không tạo hoặc dùng phiên. Backend đã cung cấp gate để Chat/Listing tương lai cấm tương tác hai chiều; không thêm endpoint Chat/Listing giả.
+- Bearer Access Token contains User/session identity only; JWT lifetime 15 minutes. Server checks AuthSession + User state each request; revocation applies before Access Token expiry.
+- Refresh Token opaque secret sent only in HttpOnly Cookie `looply_refresh`, SameSite=Strict, Path=/api/auth, Secure production. Refresh/logout require allowlisted Origin; CORS credentials enabled for exact origin. No wildcard, no refresh token in JSON.
+- Login/register/refresh return `{accessToken,expiresIn,status}`. Google challenge returns nonce/challengeId; Angular uses nonce when requesting credentials. OTP returns challengeId/expiresIn only, not code; re-auth returns proof/expiresIn only, not password/OTP.
+- Protected requests use Bearer. `/auth/otp/request`, `/auth/google/challenge`, public profiles accept optional Bearer where specified. Protected OTP purposes require ACTIVE session. Invalid/expired optional tokens rejected, never downgraded to anonymous to bypass Block.
+- Auth/User responses Cache-Control no-store. Email/phone only in `/users/me` DTO; public profiles contain no verification timestamps, hashes, tokens.
+- Browser supplies Origin header; Angular must not set this forbidden header. Angular keeps JWT in memory, uses withCredentials, combines concurrent refreshes into one request. See [Backend README](../../backend/README.md#tích-hợp-angular).
+- Avatar upload raw `application/octet-stream`, not multipart/base64/storage paths. Server validates content, decodes, optimizes before pointer replacement. Avatar GET follows Profile/Block permissions, exposes no storage URL.
+- PENDING_DELETION accounts may only GET `/users/me` and DELETE `/users/me/deletion`; sign-in doesn't cancel deletion. DELETING/DELETED cannot create/use sessions. Backend gate for future Chat/Listing interactions rejects either direction; do not add fake Chat/Listing endpoints.

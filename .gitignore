@@ -23,3 +23,7 @@ coverage/
 /backend/.claude/skills/
 /backend/.windsurf/skills/
 tailieu/
+.impeccable/config.local.json
+graphify-out/
+.vscode
+.commandcode

@@ -1,13 +1,13 @@
-# Yêu cầu theo module
+# Module Requirements
 
-| File | Trách nhiệm |
+| File | Responsibility |
 |---|---|
-| [`AUTH_REQUIREMENTS.md`](AUTH_REQUIREMENTS.md) | Đăng ký, OTP, đăng nhập, session và xác thực |
-| [`USER_REQUIREMENTS.md`](USER_REQUIREMENTS.md) | Hồ sơ, follow, block và thông tin liên hệ |
-| [`LISTING_REQUIREMENTS.md`](LISTING_REQUIREMENTS.md) | Bài đăng, trạng thái, tìm kiếm, feed và theo dõi |
-| [`MEDIA_REQUIREMENTS.md`](MEDIA_REQUIREMENTS.md) | Ảnh/video Listing, avatar và ảnh chat |
-| [`CHAT_REQUIREMENTS.md`](CHAT_REQUIREMENTS.md) | Hội thoại, tin nhắn và đề xuất giao dịch |
-| [`NOTIFICATION_REQUIREMENTS.md`](NOTIFICATION_REQUIREMENTS.md) | Thông báo và trạng thái đọc |
-| [`REMINDER_REQUIREMENTS.md`](REMINDER_REQUIREMENTS.md) | Nhắc bổ sung hồ sơ theo phiên |
+| [`AUTH_REQUIREMENTS.md`](AUTH_REQUIREMENTS.md) | Registration, OTP, sign-in, sessions, authentication |
+| [`USER_REQUIREMENTS.md`](USER_REQUIREMENTS.md) | Profiles, follow, block, contact information |
+| [`LISTING_REQUIREMENTS.md`](LISTING_REQUIREMENTS.md) | Listings, status, search, feeds, follows |
+| [`MEDIA_REQUIREMENTS.md`](MEDIA_REQUIREMENTS.md) | Listing images/video, avatars, chat images |
+| [`CHAT_REQUIREMENTS.md`](CHAT_REQUIREMENTS.md) | Conversations, messages, transaction proposals |
+| [`NOTIFICATION_REQUIREMENTS.md`](NOTIFICATION_REQUIREMENTS.md) | Notifications and read state |
+| [`REMINDER_REQUIREMENTS.md`](REMINDER_REQUIREMENTS.md) | Per-session profile completion reminders |
 
-Mỗi file chỉ đặc tả nghiệp vụ. **Tiến độ chỉ nằm tại** [`../FUNCTIONAL_REQUIREMENTS.md`](../FUNCTIONAL_REQUIREMENTS.md). Transaction Proposal thuộc Chat, không có checklist module độc lập.
+Each file specifies business requirements only. **Progress tracked only in** [`../FUNCTIONAL_REQUIREMENTS.md`](../FUNCTIONAL_REQUIREMENTS.md). Transaction Proposals belong to Chat; no separate module checklist.

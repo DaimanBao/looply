@@ -1,19 +1,19 @@
-# REVIEW — Rà soát
+﻿# REVIEW — Review
 
-## Đầu vào
-- Mã nguồn đã qua TESTING và kết quả kiểm thử.
-- Yêu cầu ANALYSIS, thiết kế DESIGN và quy tắc dự án.
+## Inputs
+- Source code passing TESTING + test results.
+- ANALYSIS requirements, DESIGN solution, project rules.
 
-## Nhiệm vụ của AI Agent
-1. Review diff và nơi sử dụng/dependency có nguy cơ bị ảnh hưởng; đối chiếu yêu cầu, tiêu chí chấp nhận và thiết kế. Không review toàn repository theo mặc định.
-2. Rà soát kiến trúc, phân tách trách nhiệm, khả năng bảo trì, xử lý lỗi, bảo mật, phân quyền và hiệu năng ở mức cần thiết.
-3. Kiểm tra thay đổi ngoài phạm vi, code trùng lặp, dependency không cần thiết, secrets và nguy cơ mất dữ liệu.
-4. Ưu tiên correctness, security, concurrency và regression; nêu rõ vị trí, ảnh hưởng và hướng sửa. Không review lặp cùng nội dung chưa đổi trừ khi có bằng chứng/rủi ro mới; sau sửa chỉ review diff mới và phần bị ảnh hưởng.
-5. Sửa lỗi trong phạm vi đã thống nhất, sau đó kiểm chứng phần bị ảnh hưởng theo [TESTING](TESTING.md), giữ kết quả PASS còn hiệu lực. Nếu cần thay đổi thiết kế hoặc nghiệp vụ, quay về giai đoạn tương ứng.
+## AI Agent Responsibilities
+1. Review diff + potentially affected usages/dependencies; compare requirements, acceptance criteria, design. Never review whole repository by default.
+2. Review architecture, responsibility separation, maintainability, error handling, security, authorization, performance as needed.
+3. Check out-of-scope changes, duplicated code, unnecessary dependencies, secrets, data-loss risks.
+4. Prioritize correctness, security, concurrency, regression; state location, impact, fix direction. Never re-review unchanged content without new evidence/risk; after fix review only new diff + affected parts.
+5. Fix issues within agreed scope, then verify affected parts per [TESTING](TESTING.md), keeping valid PASS results. If design/business change needed, return to corresponding phase.
 
-## Đầu ra
-- Danh sách phát hiện và trạng thái xử lý; kết luận có đủ điều kiện hoàn tất hay chưa.
+## Outputs
+- Findings + handling status; conclusion whether ready for COMPLETION.
 
-## Điều kiện chuyển sang COMPLETION
-- Không còn vấn đề nghiêm trọng chưa xử lý; các thay đổi sau review đã được kiểm chứng.
-- Không tự merge, push hoặc thay đổi quy tắc repository khi chưa được yêu cầu.
+## Exit Criteria for COMPLETION
+- No serious unresolved issues; changes after review verified.
+- Never merge, push, or change repository rules without request.

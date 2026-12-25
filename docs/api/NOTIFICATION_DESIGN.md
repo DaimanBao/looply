@@ -1,80 +1,38 @@
-# Notification — thiết kế triển khai MVP
+# Notification — MVP Implementation Design
 
-Nguồn nghiệp vụ: [Notification requirements](../requirements/modules/NOTIFICATION_REQUIREMENTS.md).
-Notification sở hữu API, consumer outbox, persistence và UI; Chat/Listing chỉ ghi sự kiện
-cùng transaction nghiệp vụ. Không có broker, Socket.IO server thứ hai hoặc Reminder consumer.
+Business source: [Notification requirements](../requirements/modules/NOTIFICATION_REQUIREMENTS.md). Notification owns API, outbox consumer, persistence, UI; Chat/Listing only write events in business transaction. No broker, second Socket.IO server, or Reminder consumer.
 
 ## HTTP contract
 
-Mọi endpoint dưới `/api/notifications` yêu cầu Bearer, phiên hiện hành và User ACTIVE,
-`Cache-Control: no-store`. Chỉ thao tác dữ liệu thuộc caller; tài nguyên khác trả 404.
+All `/api/notifications` endpoints require Bearer auth, current session, ACTIVE User, `Cache-Control: no-store`. Operate only on caller's data; other resources → 404.
 
 | Method/path | Request | Response |
 | --- | --- | --- |
 | GET /notifications | `limit=30` (1–50), `after?` | `{data:Notification[],pagination:{nextCursor},asOf}` |
 | GET /notifications/unread-count | — | `{count}` |
-| PUT /notifications/read-all | `{through: ISO timestamp}` giữ nguyên `asOf` của danh sách | 204 |
-| PUT /notifications/{notificationId}/read | `{expectedEventId:UUID|null}` từ item | 204; 409 nếu có sự kiện mới |
+| PUT /notifications/read-all | `{through: ISO timestamp}`; preserve list `asOf` | 204 |
+| PUT /notifications/{notificationId}/read | `{expectedEventId:UUID|null}` from item | 204; 409 if new event exists |
 | DELETE /notifications/{notificationId} | — | 204, idempotent soft delete |
-| GET /notifications/{notificationId}/target | — | `{conversationId,messageId:null|UUID}` hoặc 404 đích không khả dụng |
+| GET /notifications/{notificationId}/target | — | `{conversationId,messageId:null|UUID}` or 404 if target unavailable |
 
-Notification DTO chỉ có `id,type,conversationId,listingId,proposalId,latestMessageId,lastEventId,
-isRead,createdAt,updatedAt`; không có nội dung tin nhắn, tên người gửi hoặc storage key.
-Loại hiện có: MESSAGE, LISTING_UPDATED, TRANSACTION.
-Validation 400; phiên 401; tài nguyên/đích không thuộc caller hoặc không còn khả dụng 404;
-ranh giới sự kiện đã đổi 409. Không nhận recipient từ client.
+Notification DTO contains only `id,type,conversationId,listingId,proposalId,latestMessageId,lastEventId,isRead,createdAt,updatedAt`; no message content, sender name, storage key. Existing types: MESSAGE, LISTING_UPDATED, TRANSACTION. Validation 400; session 401; resource/target not owned/unavailable 404; changed event boundary 409. Never accept recipient from client.
 
-Keyset `(createdAt DESC,id DESC)` gắn tài khoản, không phụ thuộc hàng biên còn tồn tại.
-Thông báo gộp giữ createdAt ổn định để không bỏ sót trang; cập nhật updatedAt/latestMessageId.
-Đọc/xóa không sửa read cursor Chat. `asOf` là biên sự kiện của recipient, không phải clock client:
-consumer giữ recipient lock và ghi updatedAt = max(clock PostgreSQL, max(updatedAt)+1 ms).
-GET lấy max(updatedAt), hoặc epoch nếu chưa có hàng. Read/delete giữ nguyên updatedAt;
-read-all chỉ xử lý updatedAt <= through và không tăng biên. Vì vậy burst cùng mili giây vẫn
-phân biệt được và read-all không bỏ sót hàng đã chụp hoặc nuốt sự kiện sau đó.
+Keyset `(createdAt DESC,id DESC)` account-bound, independent of boundary row still existing. Grouped notifications keep createdAt stable to avoid missing a page; update updatedAt/latestMessageId. Read/delete don't modify Chat read cursor. `asOf` = recipient event boundary, not client clock: consumer holds recipient lock, writes `updatedAt = max(PostgreSQL clock, max(updatedAt)+1 ms)`. GET reads max(updatedAt), or epoch if no rows. Read/delete preserve updatedAt; read-all processes only `updatedAt <= through`, doesn't advance boundary. Same-millisecond bursts distinguishable; read-all misses no captured row and consumes no later event.
 
-## Outbox, đồng thời và lifecycle
+## Outbox, Concurrency, and Lifecycle
 
-Consumer chỉ claim `chat.message.created`, `chat.proposal.resolved`, `listing.updated` bằng
-SKIP LOCKED, lease và attempts. Transaction ghi Notification + ProcessedEvent + hoàn tất outbox
-cùng lúc, fencing attempts ngăn worker cũ commit. Lỗi retry backoff, không ghi exception/payload.
-Khóa User có thứ tự rồi khóa recipient Notification; producer không phụ thuộc consumer.
-Kiểm tra lại User ACTIVE, Block hai chiều, membership và dữ liệu tham chiếu từ database.
-Listing edit chụp conversationIds dưới Listing lock trong outbox cùng transaction, chỉ gửi contact
-có Conversation khi edit, không gửi owner/follower; mỗi version có eventKey.
-Event Listing cũ chưa có conversationIds dùng createdAt làm biên tương thích.
-Proposal card tạo TRANSACTION cho owner; resolved gửi proposer. TEXT/ảnh tạo MESSAGE cho đối tác.
+Consumer claims only `chat.message.created`, `chat.proposal.resolved`, `listing.updated` via SKIP LOCKED, leases, attempts. Transaction writes Notification + ProcessedEvent + outbox completion together; attempt fencing prevents old worker committing. On failure, retry with backoff without logging exceptions/payloads. Lock User in order, then recipient Notification; producers don't depend on consumer. Recheck User ACTIVE, bidirectional Block, membership, referenced DB data. Listing edits capture conversationIds under Listing lock into outbox in same tx; notify only contacts with Conversation at edit time, not owner/follower; each version has eventKey. Older Listing events without conversationIds use createdAt as compatibility boundary. Proposal cards create TRANSACTION for owner; resolution notifies proposer. TEXT/images create MESSAGE for counterpart.
 
-Một MESSAGE chưa đọc/chưa xóa mỗi recipient/Conversation theo partial unique đã có.
-Sự kiện cũ không làm lùi latestMessageId; ProcessedEvent giữ chống replay ngay cả sau soft delete.
-Sau đọc/xóa, tin mới tạo thông báo mới. Không tự hết hạn và không đồng nhất với Chat unread.
-Realtime sau commit chỉ là invalidation, lỗi emit không đảo transaction đã thành công.
+At most one unread/undeleted MESSAGE per recipient/Conversation via existing partial unique constraint. Old events never move latestMessageId backward; ProcessedEvent prevents replay even after soft delete. After read/delete, new message creates new notification. Notifications never expire automatically, distinct from Chat unread state. Post-commit realtime is invalidation only; emit failure doesn't undo successful transaction.
 
-## Presence và realtime
+## Presence and Realtime
 
-Tái sử dụng namespace `/chat`, cùng Socket.IO server và xác thực từng event/emit.
-Client `conversation.view {conversationId,viewing:boolean}` phải qua membership; heartbeat mỗi
-10 giây khi trang Conversation và tab visible. Server giữ theo socket, hết hạn sau 35 giây,
-xóa khi leave/disconnect và kiểm tra lại phiên khi dùng presence. Nhiều tab: một tab hợp lệ
-đang xem là đủ. Không suy presence từ online/join.
-Chat chụp cờ suppress vào outbox khi gửi TEXT; worker trễ không dùng presence ở thời điểm xử lý.
-Suppress chỉ MESSAGE, không chặn thông báo giao dịch. Không chứa preview.
-Server `notification.changed {notificationId:null|UUID}` chỉ gửi socket có phiên đúng recipient.
-Mutation đọc/xóa gửi null (không toast); consumer gửi id cho sự kiện mới (toast).
-Client tải lại REST, dedup, bỏ response tài khoản cũ; reconnect/focus resync không phát toast cũ.
-MVP một Backend process: presence/fanout chưa hỗ trợ nhiều process.
+Reuse `/chat` namespace, same Socket.IO server, per-event/emit auth. Client `conversation.view {conversationId,viewing:boolean}` requires membership; send heartbeat every 10s while Conversation page + tab visible. Server tracks per socket, expires after 35s, clears on leave/disconnect, rechecks session when presence used. With multiple tabs, one valid viewing tab suffices. Never infer presence from online/join. Chat captures suppress flag in outbox when sending TEXT; delayed worker doesn't use presence at processing time. Suppress applies only to MESSAGE, doesn't block transaction notifications. No previews included. Server `notification.changed {notificationId:null|UUID}` sent only to sockets with correct recipient session. Read/delete mutations send null (no toast); consumer sends id for new event (toast). Client reloads REST, dedupes, drops responses for old accounts; reconnect/focus resync shows no old toasts. MVP uses one Backend process; no multi-process presence/fanout.
 
 ## Database
 
-Dùng Notification/OutboxEvent/ProcessedEvent và constraints hiện có; không cần migration mới.
-Không xóa dữ liệu nghiệp vụ khi xóa Notification. Đích luôn kiểm tra lại participant và caller ACTIVE.
+Use existing Notification/OutboxEvent/ProcessedEvent + constraints; no new migration. Deleting Notification never deletes business data. Always recheck target participant + caller ACTIVE.
 
-## Đối chiếu và giới hạn
+## Traceability and Limitations
 
-NOTI-001/002/003 thuộc source service + consumer; NOTI-004/005/008/009/010 thuộc
-NotificationService và API; NOTI-006/007 thuộc Angular center/list và Chat target navigation.
-Card cũ được tải qua keyset history hiện có, có hủy theo route/identity và highlight sau render.
-Lệnh và bằng chứng nằm tại [Backend](../../backend/README.md#notification-module),
-[Frontend](../../frontend/README.md#notification-module) và [integration tests](../database/INTEGRATION_TESTS.md#notification-module--20112026).
-Repository không có SRS/NFR riêng tại thời điểm triển khai; đối chiếu yêu cầu module,
-schema và API hiện có, không tự đặt cam kết p95. Chưa nghiệm thu browser ngoài Chrome,
-fanout/presence nhiều Backend process hoặc delivery realtime exactly-once.
+NOTI-001/002/003 belong to source service + consumer; NOTI-004/005/008/009/010 to NotificationService + API; NOTI-006/007 to Angular center/list + Chat target navigation. Older cards load via existing keyset history, cancel on route/identity changes, highlight after render. Commands/evidence: [Backend](../../backend/README.md#notification-module), [Frontend](../../frontend/README.md#notification-module), [integration tests](../archive/INTEGRATION_TESTS.md#notification-module--20112026). Repository had no separate SRS/NFR at implementation time; compare module requirements, schema, existing API without inventing p95 commitments. Browsers beyond Chrome, multi-process Backend fanout/presence, exactly-once realtime delivery not accepted.

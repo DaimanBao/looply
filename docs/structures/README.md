@@ -1,9 +1,9 @@
-# Structures
+﻿# Structures
 
-Đọc tài liệu phù hợp với phạm vi thay đổi:
+Read the doc matching change scope:
 
-- [`ROOT_STRUCTURE.md`](ROOT_STRUCTURE.md) — cấu trúc repository và vị trí tài liệu/cấu hình.
-- [`BACKEND_STRUCTURE.md`](BACKEND_STRUCTURE.md) — Express/TypeScript Modular Monolith, trách nhiệm từng tầng.
-- [`FRONTEND_STRUCTURE.md`](FRONTEND_STRUCTURE.md) — Angular feature-first, core/shared và data-access.
+- [`ROOT_STRUCTURE.md`](ROOT_STRUCTURE.md) — repository structure, docs/config locations.
+- [`BACKEND_STRUCTURE.md`](BACKEND_STRUCTURE.md) — Express/TypeScript Modular Monolith, layer responsibilities.
+- [`FRONTEND_STRUCTURE.md`](FRONTEND_STRUCTURE.md) — Angular feature-first, core/shared, data-access.
 
-Thiết kế bảng/quan hệ database thuộc [`../database/`](../database/), không sao chép schema vào các tài liệu structure.
+Database table/relation design belongs to [`../database/`](../database/); never copy schema into structure docs.
