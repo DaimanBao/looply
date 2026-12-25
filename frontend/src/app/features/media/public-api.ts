@@ -1,2 +1,1 @@
-export { MediaDraft, mediaFileError } from './state/media-draft';
-export type { DraftAsset } from './state/media-draft';
+export { MediaDraft } from './state/media-draft';

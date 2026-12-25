@@ -3,7 +3,7 @@ import type { Logger } from "pino";
 import type { AppConfig } from "../config/environment";
 import type { DatabaseLifecycle } from "../shared/database/prisma";
 
-export type ServerRuntime = { start(): Promise<void>; stop(): Promise<void> };
+type ServerRuntime = { start(): Promise<void>; stop(): Promise<void> };
 type RuntimeDependencies = {
   server: Server;
   database: DatabaseLifecycle;

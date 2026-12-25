@@ -2,7 +2,7 @@ import { AppError } from "../../shared/errors/app-error";
 import { renderWebpImages } from "./image-render";
 import { videoSignature } from "./listing-video";
 
-export const listingImageConfig = {
+const listingImageConfig = {
   maxInputBytes: 10 * 1024 * 1024,
   maxPixels: 40_000_000,
   detailEdge: 1600,

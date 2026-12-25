@@ -10,6 +10,7 @@ import {
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
+import { isUuid } from '../../../shared/validation/format';
 import { InboxPage } from './inbox.page';
 import { InboxState } from '../state/inbox.state';
 
@@ -31,9 +32,12 @@ export class ChatWorkspace {
     ),
     { initialValue: this.router.url },
   );
-  readonly selectedId = computed(
-    () => /^\/chat\/([0-9a-f-]{36})(?:[?#]|$)/i.exec(this.url())?.[1] ?? '',
-  );
+  readonly selectedId = computed(() => {
+    const parts = this.url().split(/[?#]/)[0]?.split('/') ?? [];
+    return parts.length === 3 && parts[1]?.toLowerCase() === 'chat' && isUuid(parts[2])
+      ? parts[2]
+      : '';
+  });
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('hideDialog');
 
   /** Dialog native quản lý focus và Escape; xác nhận vẫn dùng mutation ẩn hiện có. */

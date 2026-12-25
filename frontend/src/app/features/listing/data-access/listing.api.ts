@@ -1,5 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Injectable, InjectionToken, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Observable, defer, map, tap } from 'rxjs';
 import { API_BASE } from '../../../core/http/api.config';
 import type { DiscoveryQuery } from '../models/discovery-query';
@@ -12,16 +12,12 @@ import type {
 import { decodeListingDetail, decodeListingPage, decodeSuggestions } from './listing.decode';
 import { ListingFollowState } from '../state/listing-follow.state';
 
-export const LISTING_MEDIA_TIMEOUT_MS = new InjectionToken<number>('LISTING_MEDIA_TIMEOUT_MS', {
-  providedIn: 'root',
-  factory: () => 120000,
-});
+const LISTING_MEDIA_TIMEOUT_MS = 120000;
 
 @Injectable({ providedIn: 'root' })
 export class ListingApi {
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE);
-  private readonly mediaTimeout = inject(LISTING_MEDIA_TIMEOUT_MS);
   private readonly follows = inject(ListingFollowState);
 
   /** Gửi lại đúng query và cursor opaque; seed toàn quốc do server quản lý trong after. */
@@ -66,7 +62,7 @@ export class ListingApi {
     return this.http.get(url, {
       responseType: 'blob',
       params: { variant },
-      timeout: this.mediaTimeout,
+      timeout: LISTING_MEDIA_TIMEOUT_MS,
     });
   }
 }

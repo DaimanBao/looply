@@ -5,10 +5,10 @@ export { usernameSchema } from "../user/username";
 
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
 export const phoneSchema = z.string().regex(/^\+[1-9][0-9]{7,14}$/);
-export const passwordSchema = z
+const passwordSchema = z
   .string()
   .refine((value) => [...value].length >= 8 && [...value].length <= 128);
-export const otpProofSchema = z.object({
+const otpProofSchema = z.object({
   challengeId: z.uuid(),
   code: z.string().regex(/^[0-9]{6}$/),
 });

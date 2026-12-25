@@ -10,7 +10,7 @@ import { createApiRateLimit } from "./shared/middleware/rate-limit";
 import { requestId } from "./shared/middleware/request-id";
 import { createRequestLogger } from "./shared/middleware/request-logger";
 
-export type AppDependencies = { config: HttpConfig; logger: Logger; featureRouters?: Router[] };
+type AppDependencies = { config: HttpConfig; logger: Logger; featureRouters?: Router[] };
 
 /** Lắp ghép hành vi HTTP mà không đọc biến môi trường, mở database hoặc lắng nghe kết nối. */
 export function createApp({ config, logger, featureRouters = [] }: AppDependencies): Express {

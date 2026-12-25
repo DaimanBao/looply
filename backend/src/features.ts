@@ -40,7 +40,7 @@ import { createReminderModule } from "./modules/reminder";
 import type { Logger } from "pino";
 
 /** Lắp ghép storage local riêng cho development hoặc adapter S3-compatible đã cấu hình cho production. */
-export function createStorage(config: AuthConfig): ObjectStore {
+function createStorage(config: AuthConfig): ObjectStore {
   if (config.MEDIA_PROVIDER === "local") return new LocalObjectStore(config.MEDIA_LOCAL_DIRECTORY);
   if (
     !config.S3_ENDPOINT ||

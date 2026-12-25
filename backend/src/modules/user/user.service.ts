@@ -10,7 +10,7 @@ import type { User } from "../../generated/prisma/client";
 
 type Profile = NonNullable<Awaited<ReturnType<UserRepository["profile"]>>>;
 /** Giao diện tích hợp Chat công khai: chủ thể đã xóa không lộ username, avatar hoặc tên hiển thị cũ. */
-export function historyIdentity(
+function historyIdentity(
   user: Pick<User, "id" | "status" | "username" | "displayName" | "avatarMediaId">,
 ) {
   const deleted = user.status === "DELETED";
@@ -33,7 +33,7 @@ export function publicProfile(user: Profile) {
   };
 }
 /** Chỉ thêm trạng thái liên hệ/tài khoản riêng vào DTO tường minh của chủ sở hữu. */
-export function privateProfile(user: Profile) {
+function privateProfile(user: Profile) {
   return {
     ...publicProfile(user),
     email: user.email,

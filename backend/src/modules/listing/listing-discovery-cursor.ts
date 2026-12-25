@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
+import { priceString } from "../../shared/http/validation";
 import { listingId } from "./listing.schema";
 import type { DiscoveryQuery, PageQuery } from "./listing-discovery.schema";
 import {
@@ -16,7 +17,7 @@ const timestamp = z.iso
   .refine((value) => Number.isFinite(Date.parse(value)) && Date.parse(value) >= minimumTimestamp);
 const boundarySchema = z.union([
   z.strictObject({ id: listingId, createdAt: timestamp }),
-  z.strictObject({ id: listingId, price: z.string().regex(/^[1-9][0-9]{0,14}$/) }),
+  z.strictObject({ id: listingId, price: priceString }),
   z.strictObject({ id: listingId, rank: z.string().regex(/^[a-f0-9]{32}$/) }),
 ]);
 const cursorSchema = z.strictObject({

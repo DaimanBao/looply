@@ -11,9 +11,10 @@ import type { ProposalInput } from "./chat.schema";
 import { payloadHash, snapshotExpiry } from "./chat-policy";
 import { messageDto } from "./chat.dto";
 import type { ChatRepository } from "./chat.repository";
+import type { ChatSnapshotRepository } from "./chat-snapshot.repository";
 import { commitNewMessage } from "./chat-commit";
 
-type ProposalSnapshot = Awaited<ReturnType<ChatRepository["reserveSnapshot"]>>;
+type ProposalSnapshot = Awaited<ReturnType<ChatSnapshotRepository["reserveSnapshot"]>>;
 type ProposalSource = { id: string; storageKey: string };
 type ProposalPreparation =
   | { kind: "replay"; message: ReturnType<typeof messageDto> }
@@ -23,6 +24,7 @@ export class ProposalService {
   /** Điều phối card, snapshot và Listing dưới cùng thứ tự khóa, copy storage ngoài transaction. */
   constructor(
     private readonly access: ChatAccess,
+    private readonly snapshots: ChatSnapshotRepository,
     private readonly media: ChatMediaService,
     private readonly retention: ChatRetention,
     private readonly events: ChatEvents,
@@ -86,7 +88,7 @@ export class ProposalService {
       await lockResources(tx, [`media:${source.id}`]);
       const now = await repository.now(tx);
       const snapshotId = randomUUID();
-      const snapshot = await repository.reserveSnapshot(
+      const snapshot = await this.snapshots.reserveSnapshot(
         {
           id: snapshotId,
           conversationId: id,
@@ -137,7 +139,7 @@ export class ProposalService {
       await this.access.writable(row, tx);
       const listing = row.listingId ? await repository.listing(row.listingId, tx) : null;
       await lockResources(tx, [`media:${source.id}`]);
-      const current = await repository.snapshot(snapshot.id, tx);
+      const current = await this.snapshots.snapshot(snapshot.id, tx);
       let now = await repository.now(tx);
       if (
         !current ||
@@ -198,7 +200,7 @@ export class ProposalService {
           );
         },
         async (inserted) => {
-          if ((await repository.publishSnapshot(snapshot.id, inserted.id, size, now, tx)) !== 1)
+          if ((await this.snapshots.publishSnapshot(snapshot.id, inserted.id, size, now, tx)) !== 1)
             throw new AppError(409, "SNAPSHOT_CHANGED", "Snapshot preparation expired; retry.");
           const published = await repository.message(inserted.id, tx);
           if (!published) throw new Error("Missing published message");
@@ -214,7 +216,7 @@ export class ProposalService {
     const repository = this.access.repository;
     return repository.transaction(async (tx) => {
       await lockResources(tx, [`conversation:${id}`]);
-      const current = await repository.snapshot(snapshotId, tx);
+      const current = await this.snapshots.snapshot(snapshotId, tx);
       if (current && current.imageState !== "AVAILABLE") {
         await this.retention.revoke(snapshotId, id, await repository.now(tx), tx);
       }

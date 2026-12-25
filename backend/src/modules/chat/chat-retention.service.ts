@@ -2,6 +2,7 @@ import type { DatabaseTransaction } from "../../shared/database/prisma";
 import { lockResources } from "../../shared/database/locks";
 import type { ChatMediaService, StoredMediaObject } from "../media";
 import type { ChatRepository, ConversationRow } from "./chat.repository";
+import type { ChatSnapshotRepository } from "./chat-snapshot.repository";
 import { snapshotExpiry } from "./chat-policy";
 
 export class ChatRetention {
@@ -12,12 +13,13 @@ export class ChatRetention {
   /** Giữ chính sách retention thuộc Chat, xóa vật lý qua giao diện Media. */
   constructor(
     private readonly repository: ChatRepository,
+    private readonly snapshots: ChatSnapshotRepository,
     private readonly media: ChatMediaService,
   ) {}
 
   /** Thu hồi trước khi tăng activity để ảnh quá hạn không được gia hạn sống lại. */
   async retire(row: ConversationRow, now: Date, tx: DatabaseTransaction): Promise<void> {
-    for (const snapshot of await this.repository.snapshots(row.id, tx)) {
+    for (const snapshot of await this.snapshots.snapshots(row.id, tx)) {
       const expired =
         snapshot.imageState === "PREPARING"
           ? snapshot.createdAt.getTime() + 900_000 <= now.getTime()
@@ -35,7 +37,7 @@ export class ChatRetention {
     now: Date,
     tx: DatabaseTransaction,
   ): Promise<void> {
-    await this.repository.updateSnapshot(
+    await this.snapshots.updateSnapshot(
       id,
       {
         imageState: "REVOKED",
@@ -57,7 +59,7 @@ export class ChatRetention {
   /** Quét tuần tự batch có giới hạn; Conversation lock serialize worker với activity và publish. */
   async runOnce(): Promise<boolean> {
     await this.reconcileObjects();
-    const rows = await this.repository.cleanupConversations(this.cursor);
+    const rows = await this.snapshots.cleanupConversations(this.cursor);
     this.cursor = rows.at(-1)?.id;
     for (const candidate of rows) {
       await this.repository.transaction(async (tx) => {
@@ -67,25 +69,25 @@ export class ChatRetention {
       });
     }
     let failed = false;
-    const revoked = await this.repository.revokedSnapshots(this.deleteCursor);
+    const revoked = await this.snapshots.revokedSnapshots(this.deleteCursor);
     this.deleteCursor = revoked.at(-1)?.id;
     for (const snapshot of revoked) {
       try {
-        const version = await this.repository.snapshotVersion(snapshot.id);
+        const version = await this.snapshots.snapshotVersion(snapshot.id);
         await this.media.deleteSnapshot(snapshot.id);
         await this.repository.transaction(async (tx) => {
           await lockResources(tx, [`conversation:${snapshot.conversationId}`]);
-          const current = await this.repository.snapshot(snapshot.id, tx);
+          const current = await this.snapshots.snapshot(snapshot.id, tx);
           if (
             current?.imageState === "REVOKED" &&
-            version === (await this.repository.snapshotVersion(snapshot.id, tx))
+            version === (await this.snapshots.snapshotVersion(snapshot.id, tx))
           ) {
-            await this.repository.updateSnapshot(
+            await this.snapshots.updateSnapshot(
               snapshot.id,
               { imageState: "DELETED", imageDeletedAt: await this.repository.now(tx) },
               tx,
             );
-            await this.repository.completeSnapshotCleanup(snapshot.conversationId, snapshot.id, tx);
+            await this.snapshots.completeSnapshotCleanup(snapshot.conversationId, snapshot.id, tx);
           }
         });
       } catch {
@@ -111,7 +113,7 @@ export class ChatRetention {
       }
       const match = /^chat-snapshot\/([0-9a-f-]{36})\.webp$/.exec(entry.value.key);
       if (!match || entry.value.modifiedAt.getTime() >= Date.now() - 17 * 60_000) continue;
-      const snapshot = await this.repository.snapshotByKey(entry.value.key);
+      const snapshot = await this.snapshots.snapshotByKey(entry.value.key);
       if (!snapshot || snapshot.imageState === "DELETED") await this.media.deleteSnapshot(match[1]);
     }
   }

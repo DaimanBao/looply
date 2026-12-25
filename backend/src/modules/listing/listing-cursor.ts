@@ -16,7 +16,7 @@ const cursorSchema = z.strictObject({
   seed: z.null(),
   last: z.strictObject({ createdAt: z.iso.datetime(), id: listingId }),
 });
-export type ListingCursor = z.infer<typeof cursorSchema>;
+type ListingCursor = z.infer<typeof cursorSchema>;
 
 /** Chỉ coi cursor không ký là mốc biên đã kiểm tra; mọi trang vẫn áp dụng phân quyền. */
 export function decodeMyCursor(query: MyListingsQuery, viewerId: string, now: Date): ListingCursor {

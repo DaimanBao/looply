@@ -1,8 +1,7 @@
 import type { AccountStatus, SessionTokens } from './api.models';
+import { isUuid, PRICE_PATTERN } from '../../shared/validation/format';
 
 const invalidResponse = 'Phản hồi máy chủ không hợp lệ.';
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const pricePattern = /^[1-9][0-9]{0,14}$/;
 
 /** Kiểm tra ranh giới object JSON không tin cậy mà không ép kiểu thiếu an toàn. */
 export function record(value: unknown): Record<string, unknown> {
@@ -48,7 +47,7 @@ export function integer(
 /** Kiểm tra UUID trước khi dùng trong URL nội bộ. */
 export function uuid(value: unknown, message = invalidResponse): string {
   const result = text(value, message);
-  if (!uuidPattern.test(result)) throw new Error(message);
+  if (!isUuid(result)) throw new Error(message);
   return result;
 }
 /** Kiểm tra timestamp tại ranh giới HTTP. */
@@ -71,7 +70,7 @@ export function choice<const T extends string>(
 export function price(value: unknown, message = invalidResponse): string | null {
   if (value === null) return null;
   const result = text(value, message);
-  if (!pricePattern.test(result)) throw new Error(message);
+  if (!PRICE_PATTERN.test(result)) throw new Error(message);
   return result;
 }
 /** Từ chối payload phiên sai định dạng trước khi cấp quyền phía client. */

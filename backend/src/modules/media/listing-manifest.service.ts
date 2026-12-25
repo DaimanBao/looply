@@ -7,7 +7,7 @@ import { listingMediaObjectKeys, videoObjectKeys } from "./media-object-keys";
 import type { Readable } from "node:stream";
 import { videoRange } from "./video-range";
 
-export type MediaManifest = { imageIds: string[]; coverImageId?: string; videoId: string | null };
+type MediaManifest = { imageIds: string[]; coverImageId?: string; videoId: string | null };
 export type MediaDelivery = {
   body: Buffer | Readable | null;
   status: 200 | 206 | 416;

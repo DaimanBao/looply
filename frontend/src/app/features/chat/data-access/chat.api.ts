@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, map } from 'rxjs';
 import { API_BASE } from '../../../core/http/api.config';
 import { record } from '../../../core/http/api.decode';
+import { isUuid } from '../../../shared/validation/format';
 import { decodeChatPage, decodeConversation, decodeMessage } from './chat.decode';
 import type { ChatMessageInput, ChatProposalInput } from '../models/chat.models';
 
@@ -94,8 +95,7 @@ export class ChatApi {
         }),
       ),
     );
-    if (typeof row['id'] !== 'string' || !/^[0-9a-f-]{36}$/.test(row['id']))
-      throw new Error('Upload không hợp lệ.');
+    if (!isUuid(row['id'])) throw new Error('Upload không hợp lệ.');
     return row['id'];
   }
 

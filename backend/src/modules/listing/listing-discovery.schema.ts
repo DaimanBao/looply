@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { priceString } from "../../shared/http/validation";
 import { normalizeListingTitle } from "./listing-search";
 
 // Tham số text PostgreSQL không chứa được NUL; từ chối khi validation HTTP để tránh lỗi database.
@@ -8,7 +9,6 @@ const queryText = z
   .transform(normalizeListingTitle)
   .refine((value) => [...value].length <= 150, "Query exceeds 150 code points")
   .default("");
-const price = z.string().regex(/^[1-9][0-9]{0,14}$/);
 const limit = z
   .string()
   .regex(/^\d+$/)
@@ -38,8 +38,8 @@ const discoveryFields = {
     .optional(),
   type: z.enum(["SALE", "RENT", "EXCHANGE"]).optional(),
   rentalUnit: z.enum(["DAY", "MONTH"]).optional(),
-  minPrice: price.optional(),
-  maxPrice: price.optional(),
+  minPrice: priceString.optional(),
+  maxPrice: priceString.optional(),
   postedWithin: z.enum(["ALL", "24H", "7D", "30D"]).default("ALL"),
   sort: sort.optional(),
 };
@@ -66,8 +66,8 @@ export const discoveryQuerySchema = z
     if (
       value.minPrice &&
       value.maxPrice &&
-      price.safeParse(value.minPrice).success &&
-      price.safeParse(value.maxPrice).success &&
+      priceString.safeParse(value.minPrice).success &&
+      priceString.safeParse(value.maxPrice).success &&
       BigInt(value.minPrice) > BigInt(value.maxPrice)
     )
       issue("maxPrice", "Maximum must be at least minimum");

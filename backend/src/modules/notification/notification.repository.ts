@@ -1,7 +1,7 @@
 import type { PrismaClient, Prisma } from "../../generated/prisma/client";
 import type { DatabaseTransaction } from "../../shared/database/prisma";
 
-export const notificationProjection = {
+const notificationProjection = {
   id: true,
   type: true,
   conversationId: true,

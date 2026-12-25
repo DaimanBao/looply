@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+const { setViewport, captureScreenshot } = require('./harness.cjs');
 
 /** Bổ sung kiểm chứng UX trên luồng Chat thật; chỉ dùng dữ liệu và server của fixture test. */
 module.exports = async function chatUi({
@@ -24,12 +24,7 @@ module.exports = async function chatUi({
 
   /** Đo giao diện và chụp screenshot cùng breakpoint; không đọc token hoặc thông tin liên hệ. */
   async function screenshot(width, suffix) {
-    await page.send('Emulation.setDeviceMetricsOverride', {
-      width,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: width < 720,
-    });
+    await setViewport(page, width, { mobile: width < 720 });
     await page.wait(
       'document.querySelector(".composer")?.getBoundingClientRect().bottom <= innerHeight',
       'composer inside viewport',
@@ -58,21 +53,12 @@ module.exports = async function chatUi({
       );
     else assert.equal(metrics.inbox, 0, 'Mobile selected conversation hides Inbox');
     assert.ok(metrics.body <= metrics.height + 1, 'Chat scrolls inside panels, not body');
-    const shot = await page.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(
-      path.join(artifacts, `chat-ui-${suffix}-${width}.png`),
-      Buffer.from(shot.data, 'base64'),
-    );
+    await captureScreenshot(page, path.join(artifacts, `chat-ui-${suffix}-${width}.png`));
   }
 
   try {
     for (const width of [1440, 900, 390]) await screenshot(width, 'conversation');
-    await page.send('Emulation.setDeviceMetricsOverride', {
-      width: 1440,
-      height: 900,
-      deviceScaleFactor: 1,
-      mobile: false,
-    });
+    await setViewport(page, 1440, { mobile: false });
     const sidebar = await page.evaluate(
       `document.querySelector('app-inbox input[type=search]') !== null`,
     );
@@ -306,22 +292,14 @@ module.exports = async function chatUi({
       `location.pathname === '/chat' && document.querySelector('.inbox-panel').getBoundingClientRect().width > 0`,
       'mobile back to Inbox',
     );
-    const shot = await page.send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(
-      path.join(artifacts, 'chat-ui-inbox-390.png'),
-      Buffer.from(shot.data, 'base64'),
-    );
+    await captureScreenshot(page, path.join(artifacts, 'chat-ui-inbox-390.png'));
     passed(
       'DIRECT navigation, hide/cancel/restore, unread and mobile back preserve existing Chat rules',
     );
     await page.navigate(`/chat/${conversationId}`, `!!document.querySelector('#chat-content')`);
   } catch (error) {
     try {
-      const shot = await page.send('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(
-        path.join(artifacts, 'chat-ui-failure.png'),
-        Buffer.from(shot.data, 'base64'),
-      );
+      await captureScreenshot(page, path.join(artifacts, 'chat-ui-failure.png'));
     } catch {
       // Khi Chrome đã đóng, vẫn báo assertion gốc ở caller.
       console.error('Could not capture Chat failure screenshot');

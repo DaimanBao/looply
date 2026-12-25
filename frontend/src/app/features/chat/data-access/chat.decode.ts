@@ -18,6 +18,7 @@ import type {
   ChatProposal,
   ChatSnapshot,
 } from '../models/chat.models';
+import { isUuid } from '../../../shared/validation/format';
 
 const invalidResponse = 'Phản hồi Chat không hợp lệ.';
 const invalidState = 'Trạng thái Chat không hợp lệ.';
@@ -33,12 +34,29 @@ function id(value: unknown): string {
 /** Đường dẫn media chỉ được phép về đúng API nội bộ; không nhận URL bên thứ ba. */
 function mediaPath(value: unknown): string | null {
   const result = nullableText(value, invalidResponse);
-  const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-  const allowed = new RegExp(
-    `^/api/(?:conversations/${uuid}/messages/${uuid}/(?:image|snapshot)|listings/${uuid}/media/${uuid}\\?variant=thumbnail)$`,
-    'i',
-  );
-  if (result !== null && !allowed.test(result)) throw new Error('Đường dẫn ảnh không hợp lệ.');
+  if (result === null) return null;
+  const [path, query, extra] = result.split('?');
+  const parts = path.split('/');
+  const conversation =
+    parts.length === 7 &&
+    parts[4]?.toLowerCase() === 'messages' &&
+    isUuid(parts[3]) &&
+    isUuid(parts[5]) &&
+    ['image', 'snapshot'].includes(parts[6]?.toLowerCase() ?? '') &&
+    query === undefined;
+  const listing =
+    parts.length === 6 &&
+    parts[4]?.toLowerCase() === 'media' &&
+    isUuid(parts[3]) &&
+    isUuid(parts[5]) &&
+    query?.toLowerCase() === 'variant=thumbnail';
+  const allowed =
+    extra === undefined &&
+    parts[0] === '' &&
+    parts[1]?.toLowerCase() === 'api' &&
+    ((parts[2]?.toLowerCase() === 'conversations' && conversation) ||
+      (parts[2]?.toLowerCase() === 'listings' && listing));
+  if (!allowed) throw new Error('Đường dẫn ảnh không hợp lệ.');
   return result;
 }
 

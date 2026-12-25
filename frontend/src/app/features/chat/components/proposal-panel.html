@@ -1,0 +1,23 @@
+<section class="proposal-form" aria-label="Tạo đề xuất giao dịch">
+  <button type="button" (click)="submit(false)" [disabled]="busy()">
+    {{ listing().type === 'EXCHANGE' ? 'Liên hệ trao đổi' : 'Liên hệ theo giá niêm yết' }}
+  </button>
+  @if (listing().type !== 'EXCHANGE') {
+    <label for="proposed-price"
+      >Giá đề xuất (₫)
+      @if (listing().rentalUnit) {
+        / {{ listing().rentalUnit === 'DAY' ? 'ngày' : 'tháng' }}
+      }
+    </label>
+    <div class="negotiation">
+      <input
+        id="proposed-price"
+        inputmode="numeric"
+        [formControl]="priceControl()"
+        placeholder="Nhập giá đề xuất"
+      /><button class="primary" type="button" (click)="submit(true)" [disabled]="busy()">
+        Đề xuất giá mới
+      </button>
+    </div>
+  }
+</section>

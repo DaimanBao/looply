@@ -1,11 +1,9 @@
 import { z } from "zod";
+import { priceString, resourceId } from "../../shared/http/validation";
 
-export const listingId = z.uuid().transform((id) => id.toLowerCase());
+export const listingId = resourceId;
 const version = z.number().int().min(1).max(2147483647);
-const price = z
-  .string()
-  .regex(/^[1-9][0-9]{0,14}$/)
-  .nullable();
+const price = priceString.nullable();
 const rentalUnit = z.enum(["DAY", "MONTH"]).nullable();
 /** Khớp PostgreSQL btrim/char_length mà không loại khoảng trắng Unicode khác. */
 function text(min: number, max: number) {
@@ -57,7 +55,7 @@ export function validTerms(value: {
   return value.type === "EXCHANGE"
     ? value.price === null && value.rentalUnit === null
     : value.price !== null &&
-        /^[1-9][0-9]{0,14}$/.test(value.price) &&
+        priceString.safeParse(value.price).success &&
         (value.type === "RENT"
           ? value.rentalUnit === "DAY" || value.rentalUnit === "MONTH"
           : value.rentalUnit === null);
@@ -104,5 +102,5 @@ export const myListingsSchema = myListingsInput.extend({
 });
 export type ListingCreate = z.infer<typeof createListingSchema>;
 export type ListingPatch = z.infer<typeof patchListingSchema>;
-export type ListingManifest = z.infer<typeof manifestSchema>;
+type ListingManifest = z.infer<typeof manifestSchema>;
 export type MyListingsQuery = z.infer<typeof myListingsSchema>;

@@ -1,8 +1,8 @@
 import sharp from "sharp";
 import { AppError } from "../../shared/errors/app-error";
 
-export type WebpRenderOutput = { width: number; height: number; timeoutSeconds?: number };
-export type WebpRenderRules = { maxPixels?: number; quality?: number };
+type WebpRenderOutput = { width: number; height: number; timeoutSeconds?: number };
+type WebpRenderRules = { maxPixels?: number; quality?: number };
 
 /** Giải mã ảnh thật, giới hạn giải nén, loại metadata và tạo các bản WebP theo kích thước yêu cầu. */
 export async function renderWebpImages(
