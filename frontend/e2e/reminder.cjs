@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const path = require('node:path');
 const { openTab, setViewport, captureScreenshot } = require('./harness.cjs');
 
 /** Nghiệm thu Reminder qua Chrome, Auth/User API, Redis và PostgreSQL test thật. */
