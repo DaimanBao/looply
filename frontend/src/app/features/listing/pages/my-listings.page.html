@@ -5,8 +5,9 @@
   </div>
   <a routerLink="/listings/new" class="button primary">Tạo bài đăng</a>
 </div>
-<p>
-  <a routerLink="/">Khám phá</a> ·
+<p class="breadcrumb-links">
+  <a routerLink="/">Khám phá</a>
+  <span aria-hidden="true">·</span>
   <a routerLink="/account/followed-listings">Bài đăng đang theo dõi</a>
 </p>
 @if (saved) {
@@ -50,16 +51,30 @@
         <h2>
           <a [routerLink]="['/listings', listing.id, 'edit']">{{ listing.title }}</a>
         </h2>
-        <app-listing-price [listing]="listing" /><a
-          class="button secondary"
-          [routerLink]="['/listings', listing.id, 'edit']"
-          >Quản lý bài đăng</a
-        ><a [routerLink]="['/listings', listing.id]">Xem bài</a>
+        <p class="card-price"><app-listing-price [listing]="listing" /></p>
+        <div class="card-actions">
+          <a class="button secondary" [routerLink]="['/listings', listing.id, 'edit']"
+            >Quản lý bài đăng</a
+          >
+          <a [routerLink]="['/listings', listing.id]" class="view-link">Xem bài</a>
+        </div>
       </div>
     </article>
   } @empty {
     @if (!loading() && !error()) {
-      <p>Bạn chưa có bài đăng ở trạng thái này.</p>
+      <div class="empty-state-card">
+        <div class="empty-state-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+        </div>
+        <h2>Chưa có bài đăng nào</h2>
+        <p>Bạn chưa có bài đăng ở trạng thái này. Hãy chia sẻ món đồ đầu tiên với cộng đồng.</p>
+        <a routerLink="/listings/new" class="button primary">Tạo bài đăng</a>
+      </div>
     }
   }
 </div>

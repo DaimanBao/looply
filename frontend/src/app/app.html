@@ -1,47 +1,252 @@
 <a class="skip-link" href="#main-content">Đến nội dung chính</a>
-<header class="site-header">
-  <div class="header-inner">
-    <a routerLink="/" class="brand" aria-label="Looply, trang chủ"
-      ><span class="brand-mark" aria-hidden="true">↻</span>looply<span class="brand-dot">.</span></a
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button
+      type="button"
+      class="icon-btn sidebar-toggle"
+      (click)="toggleSidebar()"
+      aria-label="Đóng mở thanh điều hướng"
+      title="Đóng mở thanh điều hướng"
     >
-    <nav aria-label="Điều hướng chính">
-      @if (session.status() === 'PENDING_DELETION') {
-        <a routerLink="/account/deletion">Tài khoản đang chờ xóa</a>
-      } @else if (session.active()) {
-        <a routerLink="/account/listings" routerLinkActive="current">Bài đăng của tôi</a>
-        <a routerLink="/account/followed-listings" routerLinkActive="current">Đang theo dõi</a>
-        <a routerLink="/chat" routerLinkActive="current">Tin nhắn</a>
-        <app-notification-center />
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <line x1="3" y1="6" x2="21" y2="6" />
+        <line x1="3" y1="12" x2="21" y2="12" />
+        <line x1="3" y1="18" x2="21" y2="18" />
+      </svg>
+    </button>
+    <a routerLink="/" class="brand-link" aria-label="Looply, trang chủ">
+      <app-brand-logo />
+    </a>
+  </div>
+
+  <form class="topbar-search" (submit)="submitQuickSearch($event)" role="search">
+    <svg
+      class="search-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="8" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+    <input
+      type="search"
+      [value]="quickSearch()"
+      (input)="quickSearch.set($any($event.target).value)"
+      placeholder="Bạn đang tìm món đồ gì?"
+      aria-label="Tìm kiếm nhanh bài đăng"
+    />
+  </form>
+
+  <nav class="topbar-right" aria-label="Điều hướng tài khoản">
+    @if (session.status() === 'PENDING_DELETION') {
+      <a routerLink="/account/deletion" class="nav-pill">Tài khoản đang chờ xóa</a>
+      <button type="button" class="secondary compact-btn" (click)="logout()" [disabled]="logoutState.busy()">
+        Đăng xuất
+      </button>
+    } @else if (session.active()) {
+      <app-notification-center />
+      <div class="user-menu-wrap">
+        <button
+          type="button"
+          class="avatar-trigger"
+          (click)="toggleUserMenu()"
+          [attr.aria-expanded]="userMenuOpen()"
+          aria-haspopup="menu"
+          aria-label="Menu tài khoản"
+        >
+          @if (profileStore.profile(); as profile) {
+            <app-avatar [profile]="profile" class="topbar-avatar" />
+          } @else {
+            <span class="avatar-circle">L</span>
+          }
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+              clip-rule="evenodd"
+            />
+          </svg>
+        </button>
+        @if (userMenuOpen()) {
+          <div class="user-dropdown" role="menu">
+            <a routerLink="/account" role="menuitem" (click)="closeUserMenu()">Tài khoản</a>
+            <a routerLink="/account/sessions" role="menuitem" (click)="closeUserMenu()">Bảo mật</a>
+            <button
+              type="button"
+              role="menuitem"
+              class="dropdown-danger"
+              (click)="logout()"
+              [disabled]="logoutState.busy()"
+            >
+              Đăng xuất
+            </button>
+          </div>
+        }
+      </div>
+    } @else {
+      <a routerLink="/auth/login" routerLinkActive="current" class="nav-text-link">Đăng nhập</a>
+      <a routerLink="/auth/register" class="button primary compact-btn">Tham gia Looply</a>
+    }
+  </nav>
+</header>
+
+<div class="shell-body" [class.sidebar-collapsed]="sidebarCollapsed()">
+  @if (mobileDrawerOpen()) {
+    <div class="drawer-backdrop" (click)="closeMobileDrawer()" aria-hidden="true"></div>
+  }
+
+  <aside
+    class="sidebar"
+    [class.collapsed]="sidebarCollapsed()"
+    [class.mobile-open]="mobileDrawerOpen()"
+    aria-label="Thanh điều hướng chính"
+  >
+    <div class="sidebar-cta">
+      <a
+        routerLink="/listings/new"
+        class="button primary create-btn"
+        (click)="closeMobileDrawer()"
+        [title]="sidebarCollapsed() ? 'Đăng bài' : ''"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+        <span class="nav-label">Đăng bài</span>
+      </a>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Điều hướng chính">
+      <a
+        routerLink="/"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        (click)="closeMobileDrawer()"
+        [title]="sidebarCollapsed() ? 'Khám phá' : ''"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+        </svg>
+        <span class="nav-label">Khám phá</span>
+      </a>
+
+      @if (session.active()) {
+        <a
+          routerLink="/account/listings"
+          routerLinkActive="active"
+          (click)="closeMobileDrawer()"
+          [title]="sidebarCollapsed() ? 'Bài đăng của tôi' : ''"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="3" y="14" width="7" height="7" rx="1" />
+            <rect x="14" y="14" width="7" height="7" rx="1" />
+          </svg>
+          <span class="nav-label">Bài đăng của tôi</span>
+        </a>
+
+        <a
+          routerLink="/account/followed-listings"
+          routerLinkActive="active"
+          (click)="closeMobileDrawer()"
+          [title]="sidebarCollapsed() ? 'Đang theo dõi' : ''"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+          </svg>
+          <span class="nav-label">Đang theo dõi</span>
+        </a>
+
+        <a
+          routerLink="/chat"
+          routerLinkActive="active"
+          (click)="closeMobileDrawer()"
+          [title]="sidebarCollapsed() ? 'Tin nhắn' : ''"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          <span class="nav-label">Tin nhắn</span>
+        </a>
+
+        <a
+          routerLink="/account/notifications"
+          routerLinkActive="active"
+          (click)="closeMobileDrawer()"
+          [title]="sidebarCollapsed() ? 'Thông báo' : ''"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          </svg>
+          <span class="nav-label">Thông báo</span>
+        </a>
+
         <a
           routerLink="/account"
-          routerLinkActive="current"
+          routerLinkActive="active"
           [routerLinkActiveOptions]="{ exact: true }"
-          >Tài khoản của tôi</a
-        ><a routerLink="/account/sessions" routerLinkActive="current">Bảo mật</a>
-      } @else {
-        <a routerLink="/auth/login" routerLinkActive="current">Đăng nhập</a
-        ><a routerLink="/auth/register" class="button primary">Tham gia Looply</a>
-      }
-      @if (session.authenticated()) {
-        <button class="secondary" (click)="logout()" [disabled]="logoutState.busy()">
-          Đăng xuất
-        </button>
+          (click)="closeMobileDrawer()"
+          [title]="sidebarCollapsed() ? 'Tài khoản' : ''"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          <span class="nav-label">Tài khoản</span>
+        </a>
+
+        <a
+          routerLink="/account/sessions"
+          routerLinkActive="active"
+          (click)="closeMobileDrawer()"
+          [title]="sidebarCollapsed() ? 'Bảo mật' : ''"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+          <span class="nav-label">Bảo mật</span>
+        </a>
       }
     </nav>
+  </aside>
+
+  <div class="shell-content">
+    <main id="main-content" tabindex="-1" class="main-container">
+      @if (session.startupError()) {
+        <div class="notice warning" role="alert">
+          Chưa khôi phục được phiên đăng nhập.
+          <button class="text-button" (click)="retrySession()">Thử lại</button>
+        </div>
+      }
+      <app-reminder-card />
+      <app-feedback [state]="logoutState" />
+      <router-outlet />
+    </main>
+
+    <footer class="site-footer">
+      <a class="footer-brand" routerLink="/"><app-brand-logo /></a>
+      <p>Kết nối cộng đồng. Tiếp nối giá trị.</p>
+      <span>Đồ dùng mới một vòng đời.</span>
+    </footer>
   </div>
-</header>
-<main id="main-content" tabindex="-1" class="main-container">
-  @if (session.startupError()) {
-    <div class="notice warning" role="alert">
-      Chưa khôi phục được phiên đăng nhập.
-      <button class="text-button" (click)="retrySession()">Thử lại</button>
-    </div>
-  }
-  <app-reminder-card />
-  <app-feedback [state]="logoutState" /><router-outlet />
-</main>
-<footer class="site-footer">
-  <a class="brand" routerLink="/">looply.</a>
-  <p>Kết nối cộng đồng. Tiếp nối giá trị.</p>
-  <span>Đồ dùng mới một vòng đời.</span>
-</footer>
+</div>
+
+<button
+  type="button"
+  class="back-to-top"
+  [class.visible]="showBackToTop()"
+  (click)="scrollToTop()"
+  aria-label="Lên đầu trang"
+  title="Lên đầu trang"
+>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+    <polyline points="18 15 12 9 6 15" />
+  </svg>
+</button>

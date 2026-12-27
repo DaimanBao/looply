@@ -19,8 +19,8 @@
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  background: #e7eddf;
-  color: var(--green);
+  background: var(--sky-tint);
+  color: var(--sky);
   display: grid;
   place-items: center;
   font-weight: 700;
@@ -76,7 +76,7 @@
   height: 46px;
   overflow: hidden;
   border-radius: 10px;
-  background: #edf1e9;
+  background: var(--surface-muted);
   display: grid;
   place-items: center;
 }

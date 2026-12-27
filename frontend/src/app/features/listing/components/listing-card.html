@@ -1,20 +1,29 @@
-<article>
-  <app-listing-media
-    [listingId]="listing().id"
-    [asset]="listing().cover"
-    [thumbnail]="true"
-    [alt]="listing().title"
-  />
+<article class="listing-card">
+  <a [routerLink]="['/listings', listing().id]" class="card-media-link" tabindex="-1">
+    <div class="media-frame">
+      <app-listing-media
+        [listingId]="listing().id"
+        [asset]="listing().cover"
+        [thumbnail]="true"
+        [alt]="listing().title"
+      />
+      <span class="type-badge">{{ typeLabels[listing().type] }}</span>
+    </div>
+  </a>
   <div class="card-content">
-    <span class="type-label">{{ typeLabels[listing().type] }} · {{ listing().type }}</span>
     <h2>
       <a [routerLink]="['/listings', listing().id]">{{ listing().title }}</a>
     </h2>
     <p class="price"><app-listing-price [listing]="listing()" /></p>
-    <p class="muted">{{ listing().province.name }}</p>
-    <time [attr.datetime]="listing().createdAt"
-      >Đăng {{ listing().createdAt | date: 'dd/MM/yyyy HH:mm' }}</time
-    >
-    <app-listing-follow [listing]="listing()" />
+    <div class="card-meta">
+      <span>{{ listing().province.name }}</span>
+      <span aria-hidden="true">·</span>
+      <time [attr.datetime]="listing().createdAt">{{
+        listing().createdAt | date: 'dd/MM/yyyy'
+      }}</time>
+    </div>
+    <div class="card-actions">
+      <app-listing-follow [listing]="listing()" />
+    </div>
   </div>
 </article>

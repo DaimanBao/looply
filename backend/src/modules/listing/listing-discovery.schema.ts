@@ -42,6 +42,7 @@ const discoveryFields = {
   maxPrice: priceString.optional(),
   postedWithin: z.enum(["ALL", "24H", "7D", "30D"]).default("ALL"),
   sort: sort.optional(),
+  authorId: z.string().uuid().optional(),
 };
 export const discoveryQuerySchema = z
   .strictObject(discoveryFields)

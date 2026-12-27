@@ -43,18 +43,41 @@
           {{ profile.emailVerifiedAt ? 'Đã xác minh' : 'Chưa xác minh' }}
         </dd>
       </dl>
-      <a routerLink="/account/contacts">Quản lý thông tin liên hệ →</a>
+      <a routerLink="/account/contacts" class="interactive-row">
+        <span>Quản lý thông tin liên hệ</span>
+        <span aria-hidden="true">→</span>
+      </a>
     </section>
     <section class="card">
       <h2>Bảo mật & quyền riêng tư</h2>
-      <nav class="link-list">
-        <a routerLink="/account/password">Đổi mật khẩu</a
-        ><a routerLink="/account/username">Đổi tên đăng nhập</a
-        ><a routerLink="/account/sessions">Thiết bị & phiên đăng nhập</a
-        ><a routerLink="/account/blocked">Tài khoản đã chặn</a
-        ><a routerLink="/account/deletion">Xóa tài khoản</a>
+      <nav class="interactive-row-list">
+        <a routerLink="/account/password" class="interactive-row">
+          <span>Đổi mật khẩu</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <a routerLink="/account/username" class="interactive-row">
+          <span>Đổi tên đăng nhập</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <a routerLink="/account/sessions" class="interactive-row">
+          <span>Thiết bị & phiên đăng nhập</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <a routerLink="/account/blocked" class="interactive-row">
+          <span>Tài khoản đã chặn</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <a routerLink="/account/deletion" class="interactive-row danger-link">
+          <span>Xóa tài khoản</span>
+          <span aria-hidden="true">→</span>
+        </a>
       </nav>
     </section>
   </div>
-  <p><a [routerLink]="['/users', profile.id]">Xem hồ sơ công khai của tôi →</a></p>
+  <p>
+    <a [routerLink]="['/users', profile.id]" class="interactive-row">
+      <span>Xem hồ sơ công khai của tôi</span>
+      <span aria-hidden="true">→</span>
+    </a>
+  </p>
 }
