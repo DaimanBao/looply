@@ -28,6 +28,8 @@ describe("Structured logger redaction", () => {
         provider: {
           S3_SECRET_ACCESS_KEY: "fixture-storage-key",
           SMS_PROVIDER_KEY: "fixture-sms-key",
+          TWILIO_AUTH_TOKEN: "fixture-twilio-token",
+          TELEGRAM_BOT_TOKEN: "fixture-telegram-token",
         },
         req: {
           headers: { authorization: "fixture-authorization", cookie: "fixture-cookie" },

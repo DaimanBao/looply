@@ -10,6 +10,8 @@ import { IdentityService } from "./identity.service";
 import { CredentialService } from "./credential.service";
 import { OtpService } from "./otp.service";
 import { FakeMessageProvider, HttpMessageProvider } from "./providers/message-provider";
+import { TwilioSmsProvider } from "./providers/twilio-sms-provider";
+import { TelegramSmsProvider } from "./providers/telegram-sms-provider";
 import { GoogleOidcVerifier } from "./providers/google-verifier";
 import { createAuthController } from "./http/auth.controller";
 import { createAuthRouter } from "./auth.routes";
@@ -28,6 +30,24 @@ function messageProvider(kind: "fake" | "http", url?: string, key?: string): Mes
   if (!url || !key) throw new Error("Missing message provider configuration");
   return new HttpMessageProvider(url, key);
 }
+/** Chọn adapter SMS theo cấu hình; Twilio/Telegram nhận credential riêng, không dùng chung gateway http. */
+function smsProvider(config: AuthConfig): MessageProvider {
+  if (config.SMS_PROVIDER === "twilio") {
+    if (!config.TWILIO_ACCOUNT_SID || !config.TWILIO_AUTH_TOKEN || !config.TWILIO_PHONE_NUMBER)
+      throw new Error("Missing SMS provider configuration");
+    return new TwilioSmsProvider(
+      config.TWILIO_ACCOUNT_SID,
+      config.TWILIO_AUTH_TOKEN,
+      config.TWILIO_PHONE_NUMBER,
+    );
+  }
+  if (config.SMS_PROVIDER === "telegram") {
+    if (!config.TELEGRAM_BOT_TOKEN || !config.TELEGRAM_CHAT_ID)
+      throw new Error("Missing SMS provider configuration");
+    return new TelegramSmsProvider(config.TELEGRAM_BOT_TOKEN, config.TELEGRAM_CHAT_ID);
+  }
+  return messageProvider(config.SMS_PROVIDER, config.SMS_PROVIDER_URL, config.SMS_PROVIDER_KEY);
+}
 /** Tạo provider bên ngoài có thể thay thế mà không đổi logic service giữa các môi trường. */
 function createAuthProviders(config: AuthConfig): AuthProviders {
   if (
@@ -36,7 +56,7 @@ function createAuthProviders(config: AuthConfig): AuthProviders {
   )
     throw new Error("Production refuses fake message providers");
   return {
-    sms: messageProvider(config.SMS_PROVIDER, config.SMS_PROVIDER_URL, config.SMS_PROVIDER_KEY),
+    sms: smsProvider(config),
     email: messageProvider(
       config.EMAIL_PROVIDER,
       config.EMAIL_PROVIDER_URL,
