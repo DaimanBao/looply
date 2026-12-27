@@ -165,4 +165,51 @@ describe("Authentication security boundaries", () => {
       loadAuthConfig({ ...input, GOOGLE_CLIENT_ID: "" }, "development").GOOGLE_CLIENT_ID,
     ).toBeUndefined();
   });
+  it("requires SMTP settings when EMAIL_PROVIDER is smtp and defaults sender to SMTP_USER", () => {
+    const input = {
+      AUTH_JWT_SECRET: "a".repeat(48),
+      AUTH_OTP_PEPPER: "b".repeat(48),
+      GOOGLE_CLIENT_ID: "fixture",
+      AUTH_ALLOWED_ORIGINS: "https://example.com",
+      REDIS_URL: "redis://localhost:6380/0",
+      EMAIL_PROVIDER: "smtp",
+    };
+    expect(() => loadAuthConfig(input, "development")).toThrow(
+      /^Invalid Auth configuration: EMAIL_PROVIDER$/,
+    );
+    const config = loadAuthConfig(
+      {
+        ...input,
+        SMTP_HOST: "smtp.gmail.com",
+        SMTP_PORT: "587",
+        SMTP_SECURE: "false",
+        SMTP_USER: "sender@gmail.com",
+        SMTP_PASS: "fixture-app-password",
+      },
+      "development",
+    );
+    expect(config).toMatchObject({
+      EMAIL_PROVIDER: "smtp",
+      SMTP_HOST: "smtp.gmail.com",
+      SMTP_PORT: 587,
+      SMTP_SECURE: false,
+      SMTP_USER: "sender@gmail.com",
+      SMTP_PASS: "fixture-app-password",
+      SMTP_FROM: "sender@gmail.com",
+    });
+    expect(
+      loadAuthConfig(
+        {
+          ...input,
+          SMTP_HOST: "smtp.gmail.com",
+          SMTP_PORT: "465",
+          SMTP_SECURE: "true",
+          SMTP_USER: "sender@gmail.com",
+          SMTP_PASS: "fixture-app-password",
+          SMTP_FROM: "Looply <no-reply@example.com>",
+        },
+        "development",
+      ).SMTP_FROM,
+    ).toBe("Looply <no-reply@example.com>");
+  });
 });
