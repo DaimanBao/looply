@@ -99,4 +99,58 @@ describe("Authentication security boundaries", () => {
       loadAuthConfig({ ...input, REDIS_URL: "invalid-private-value" }, "development"),
     ).toThrow(/^Invalid Auth configuration: REDIS_URL$/);
   });
+  it("requires Twilio credentials when SMS_PROVIDER is twilio", () => {
+    const input = {
+      AUTH_JWT_SECRET: "a".repeat(48),
+      AUTH_OTP_PEPPER: "b".repeat(48),
+      GOOGLE_CLIENT_ID: "fixture",
+      AUTH_ALLOWED_ORIGINS: "https://example.com",
+      REDIS_URL: "redis://localhost:6380/0",
+      SMS_PROVIDER: "twilio",
+    };
+    expect(() => loadAuthConfig(input, "development")).toThrow(
+      /^Invalid Auth configuration: SMS_PROVIDER$/,
+    );
+    const config = loadAuthConfig(
+      {
+        ...input,
+        TWILIO_ACCOUNT_SID: "ACfixture",
+        TWILIO_AUTH_TOKEN: "fixture-token",
+        TWILIO_PHONE_NUMBER: "+17312488764",
+      },
+      "development",
+    );
+    expect(config).toMatchObject({
+      SMS_PROVIDER: "twilio",
+      TWILIO_ACCOUNT_SID: "ACfixture",
+      TWILIO_AUTH_TOKEN: "fixture-token",
+      TWILIO_PHONE_NUMBER: "+17312488764",
+    });
+  });
+  it("requires Telegram credentials when SMS_PROVIDER is telegram", () => {
+    const input = {
+      AUTH_JWT_SECRET: "a".repeat(48),
+      AUTH_OTP_PEPPER: "b".repeat(48),
+      GOOGLE_CLIENT_ID: "fixture",
+      AUTH_ALLOWED_ORIGINS: "https://example.com",
+      REDIS_URL: "redis://localhost:6380/0",
+      SMS_PROVIDER: "telegram",
+    };
+    expect(() => loadAuthConfig(input, "development")).toThrow(
+      /^Invalid Auth configuration: SMS_PROVIDER$/,
+    );
+    const config = loadAuthConfig(
+      {
+        ...input,
+        TELEGRAM_BOT_TOKEN: "fixture-token",
+        TELEGRAM_CHAT_ID: "fixture-chat",
+      },
+      "development",
+    );
+    expect(config).toMatchObject({
+      SMS_PROVIDER: "telegram",
+      TELEGRAM_BOT_TOKEN: "fixture-token",
+      TELEGRAM_CHAT_ID: "fixture-chat",
+    });
+  });
 });

@@ -23,10 +23,15 @@ const schema = z.object({
       (value) => URL.canParse(value) && ["redis:", "rediss:"].includes(new URL(value).protocol),
     ),
   AUTH_ALLOWED_ORIGINS: z.string().min(1),
-  SMS_PROVIDER: z.enum(["fake", "http"]).default("fake"),
+  SMS_PROVIDER: z.enum(["fake", "http", "twilio", "telegram"]).default("fake"),
   EMAIL_PROVIDER: z.enum(["fake", "http"]).default("fake"),
   SMS_PROVIDER_URL: optionalUrl,
   SMS_PROVIDER_KEY: optionalSecret,
+  TWILIO_ACCOUNT_SID: optionalSecret,
+  TWILIO_AUTH_TOKEN: optionalSecret,
+  TWILIO_PHONE_NUMBER: optionalSecret,
+  TELEGRAM_BOT_TOKEN: optionalSecret,
+  TELEGRAM_CHAT_ID: optionalSecret,
   EMAIL_PROVIDER_URL: optionalUrl,
   EMAIL_PROVIDER_KEY: optionalSecret,
   MEDIA_PROVIDER: z.enum(["local", "s3"]).default("local"),
@@ -73,6 +78,12 @@ export function loadAuthConfig(input: NodeJS.ProcessEnv, environment: Environmen
     )
       throw new Error(`Invalid Auth configuration: ${channel}_PROVIDER`);
   }
+  if (
+    (config.SMS_PROVIDER === "twilio" &&
+      (!config.TWILIO_ACCOUNT_SID || !config.TWILIO_AUTH_TOKEN || !config.TWILIO_PHONE_NUMBER)) ||
+    (config.SMS_PROVIDER === "telegram" && (!config.TELEGRAM_BOT_TOKEN || !config.TELEGRAM_CHAT_ID))
+  )
+    throw new Error("Invalid Auth configuration: SMS_PROVIDER");
   if (
     config.MEDIA_PROVIDER === "s3" &&
     (!config.S3_BUCKET ||
