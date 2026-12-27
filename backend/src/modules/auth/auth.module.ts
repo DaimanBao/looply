@@ -12,6 +12,7 @@ import { OtpService } from "./otp.service";
 import { FakeMessageProvider, HttpMessageProvider } from "./providers/message-provider";
 import { TwilioSmsProvider } from "./providers/twilio-sms-provider";
 import { TelegramSmsProvider } from "./providers/telegram-sms-provider";
+import { SmtpEmailProvider } from "./providers/smtp-email-provider";
 import { GoogleOidcVerifier } from "./providers/google-verifier";
 import { createAuthController } from "./http/auth.controller";
 import { createAuthRouter } from "./auth.routes";
@@ -48,6 +49,32 @@ function smsProvider(config: AuthConfig): MessageProvider {
   }
   return messageProvider(config.SMS_PROVIDER, config.SMS_PROVIDER_URL, config.SMS_PROVIDER_KEY);
 }
+/** Chọn adapter email theo cấu hình; SMTP dùng credential riêng, giữ nguyên gateway http/fake. */
+function emailProvider(config: AuthConfig): MessageProvider {
+  if (config.EMAIL_PROVIDER === "smtp") {
+    if (
+      !config.SMTP_HOST ||
+      config.SMTP_PORT === undefined ||
+      config.SMTP_SECURE === undefined ||
+      !config.SMTP_USER ||
+      !config.SMTP_PASS
+    )
+      throw new Error("Missing email provider configuration");
+    return new SmtpEmailProvider({
+      host: config.SMTP_HOST,
+      port: config.SMTP_PORT,
+      secure: config.SMTP_SECURE,
+      user: config.SMTP_USER,
+      pass: config.SMTP_PASS,
+      from: config.SMTP_FROM ?? config.SMTP_USER,
+    });
+  }
+  return messageProvider(
+    config.EMAIL_PROVIDER,
+    config.EMAIL_PROVIDER_URL,
+    config.EMAIL_PROVIDER_KEY,
+  );
+}
 /** Tạo provider bên ngoài có thể thay thế mà không đổi logic service giữa các môi trường. */
 function createAuthProviders(config: AuthConfig): AuthProviders {
   if (
@@ -57,11 +84,7 @@ function createAuthProviders(config: AuthConfig): AuthProviders {
     throw new Error("Production refuses fake message providers");
   return {
     sms: smsProvider(config),
-    email: messageProvider(
-      config.EMAIL_PROVIDER,
-      config.EMAIL_PROVIDER_URL,
-      config.EMAIL_PROVIDER_KEY,
-    ),
+    email: emailProvider(config),
     google: new GoogleOidcVerifier(config.GOOGLE_CLIENT_ID),
     passwords: new PwnedPasswordScreen(),
   };

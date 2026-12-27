@@ -6,6 +6,13 @@ const optionalSecret = z.preprocess(
   (value) => (value === "" ? undefined : value),
   z.string().min(1).optional(),
 );
+const optionalPort = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  z.coerce.number().int().min(1).max(65535).optional(),
+);
+const optionalBoolean = z
+  .preprocess((value) => (value === "" ? undefined : value), z.enum(["true", "false"]).optional())
+  .transform((value) => (value === undefined ? undefined : value === "true"));
 const schema = z.object({
   AUTH_JWT_SECRET: z.string().min(48),
   AUTH_OTP_PEPPER: z.string().min(48),
@@ -24,7 +31,7 @@ const schema = z.object({
     ),
   AUTH_ALLOWED_ORIGINS: z.string().min(1),
   SMS_PROVIDER: z.enum(["fake", "http", "twilio", "telegram"]).default("fake"),
-  EMAIL_PROVIDER: z.enum(["fake", "http"]).default("fake"),
+  EMAIL_PROVIDER: z.enum(["fake", "http", "smtp"]).default("fake"),
   SMS_PROVIDER_URL: optionalUrl,
   SMS_PROVIDER_KEY: optionalSecret,
   TWILIO_ACCOUNT_SID: optionalSecret,
@@ -34,6 +41,12 @@ const schema = z.object({
   TELEGRAM_CHAT_ID: optionalSecret,
   EMAIL_PROVIDER_URL: optionalUrl,
   EMAIL_PROVIDER_KEY: optionalSecret,
+  SMTP_HOST: optionalSecret,
+  SMTP_PORT: optionalPort,
+  SMTP_SECURE: optionalBoolean,
+  SMTP_USER: optionalSecret,
+  SMTP_PASS: optionalSecret,
+  SMTP_FROM: optionalSecret,
   MEDIA_PROVIDER: z.enum(["local", "s3"]).default("local"),
   MEDIA_LOCAL_DIRECTORY: z.string().min(1).default(".local-media"),
   S3_ENDPOINT: optionalUrl,
@@ -85,6 +98,15 @@ export function loadAuthConfig(input: NodeJS.ProcessEnv, environment: Environmen
   )
     throw new Error("Invalid Auth configuration: SMS_PROVIDER");
   if (
+    config.EMAIL_PROVIDER === "smtp" &&
+    (!config.SMTP_HOST?.trim() ||
+      config.SMTP_PORT === undefined ||
+      config.SMTP_SECURE === undefined ||
+      !config.SMTP_USER?.trim() ||
+      !config.SMTP_PASS)
+  )
+    throw new Error("Invalid Auth configuration: EMAIL_PROVIDER");
+  if (
     config.MEDIA_PROVIDER === "s3" &&
     (!config.S3_BUCKET ||
       !config.S3_ACCESS_KEY_ID ||
@@ -96,5 +118,5 @@ export function loadAuthConfig(input: NodeJS.ProcessEnv, environment: Environmen
     throw new Error("Auth signing key and OTP pepper must be independent");
   if (environment === "test" && !new URL(config.REDIS_URL).pathname.match(/^\/[1-9][0-9]*$/))
     throw new Error("Tests require a dedicated nonzero Redis database");
-  return { ...config, environment, origins };
+  return { ...config, SMTP_FROM: config.SMTP_FROM ?? config.SMTP_USER, environment, origins };
 }
