@@ -83,6 +83,11 @@ export async function createAuthFixture(
           if (!identity) throw new AppError(401, "UNAUTHENTICATED", "Authentication failed.");
           return identity;
         },
+        async verifyIdToken(credential) {
+          const identity = googleCredentials.get(credential);
+          if (!identity) throw new AppError(401, "UNAUTHENTICATED", "Authentication failed.");
+          return identity;
+        },
       },
       passwords: {
         async check(password) {

@@ -29,6 +29,7 @@
         Số điện thoại
       </button>
     </div>
+    <app-google-button [destination]="returnUrl ?? '/'" />
     <form [formGroup]="form" (ngSubmit)="submit()">
       @if (mode() === 'password') {
         <label

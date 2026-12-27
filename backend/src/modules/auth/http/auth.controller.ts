@@ -9,6 +9,7 @@ import {
   passwordLoginSchema,
   phoneLoginSchema,
   googleSchema,
+  googleSignInSchema,
   linkGoogleSchema,
   requestOtpSchema,
   reauthSchema,
@@ -55,6 +56,13 @@ export function createAuthController(
     z.object({ body: googleSchema }),
     async ({ body }, response) => {
       sessionResponse(response, await identity.googleLogin(body), secure);
+    },
+  );
+  /** Đăng nhập hoặc tự tạo tài khoản từ id_token của Google Identity Services. */
+  const googleSignIn = validatedHandler(
+    z.object({ body: googleSignInSchema }),
+    async ({ body }, response) => {
+      sessionResponse(response, await identity.googleSignIn(body), secure);
     },
   );
   /** Trả nonce mới gắn với phiên hiện tại nếu có. */
@@ -117,6 +125,7 @@ export function createAuthController(
     passwordLogin,
     phoneLogin,
     googleLogin,
+    googleSignIn,
     googleChallenge,
     googleLink,
     requestOtp,

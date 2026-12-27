@@ -361,6 +361,75 @@
         "x-implementation-status": "implemented"
       }
     },
+    "/api/auth/google": {
+      "post": {
+        "operationId": "googleSignIn",
+        "summary": "Sign in or create a local account with a Google Identity Services ID token.",
+        "description": "Verifies the token signature, audience and email_verified=true. Uses an existing Google subject first; otherwise links the verified email owner or creates a new account.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionTokens"
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "looply_refresh; HttpOnly; SameSite=Strict; Path=/api/auth; Max-Age=604800; Secure in production.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSignIn"
+              }
+            }
+          }
+        },
+        "x-implementation-status": "implemented"
+      }
+    },
     "/api/auth/google/challenge": {
       "post": {
         "operationId": "googleChallenge",
@@ -5252,6 +5321,21 @@
           "challengeId",
           "code",
           "phone"
+        ]
+      },
+      "GoogleSignIn": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "credential": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "credential"
         ]
       },
       "GoogleCredential": {

@@ -1,0 +1,11 @@
+@if (configured) {
+  <div class="google-sign-in">
+    <div #button class="google-button" [attr.aria-busy]="mounting()"></div>
+    @if (mounting()) {
+      <p role="status">Đang tải Google Sign-In…</p>
+    }
+    <app-feedback [state]="state" />
+  </div>
+} @else {
+  <p class="notice warning" role="status">Google Sign-In chưa được cấu hình.</p>
+}

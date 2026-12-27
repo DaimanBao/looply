@@ -153,4 +153,16 @@ describe("Authentication security boundaries", () => {
       TELEGRAM_CHAT_ID: "fixture-chat",
     });
   });
+  it("allows a missing Google client ID until Google sign-in is used", () => {
+    const input = {
+      AUTH_JWT_SECRET: "a".repeat(48),
+      AUTH_OTP_PEPPER: "b".repeat(48),
+      AUTH_ALLOWED_ORIGINS: "https://example.com",
+      REDIS_URL: "redis://localhost:6380/0",
+    };
+    expect(loadAuthConfig(input, "development").GOOGLE_CLIENT_ID).toBeUndefined();
+    expect(
+      loadAuthConfig({ ...input, GOOGLE_CLIENT_ID: "" }, "development").GOOGLE_CLIENT_ID,
+    ).toBeUndefined();
+  });
 });

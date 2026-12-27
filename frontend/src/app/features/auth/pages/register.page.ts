@@ -5,6 +5,7 @@ import type { OtpProof, Province } from '../../../core/http/api.models';
 import { UserApi } from '../../user/public-api';
 import { AuthApi } from '../data-access/auth.api';
 import { OtpInput } from '../components/otp-input';
+import { GoogleButton } from '../components/google-button';
 import {
   codePointLength,
   phoneValidator,
@@ -14,7 +15,7 @@ import { ActionState } from '../../../shared/ui/action-state';
 import { Feedback } from '../../../shared/ui/feedback';
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, OtpInput, Feedback],
+  imports: [ReactiveFormsModule, RouterLink, OtpInput, Feedback, GoogleButton],
   templateUrl: './register.page.html',
 })
 export class RegisterPage implements OnInit {

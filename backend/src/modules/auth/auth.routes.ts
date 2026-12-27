@@ -22,6 +22,7 @@ export function createAuthRouter(
   router.post("/auth/login/password", controller.passwordLogin);
   router.post("/auth/login/phone", controller.phoneLogin);
   router.post("/auth/google/challenge", optional, controller.googleChallenge);
+  router.post("/auth/google", controller.googleSignIn);
   router.post("/auth/login/google", controller.googleLogin);
   router.post("/auth/google/link", active, controller.googleLink);
   router.post("/auth/otp/request", optional, controller.requestOtp);
