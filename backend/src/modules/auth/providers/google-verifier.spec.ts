@@ -7,6 +7,8 @@ let sign: (claims?: {
   audience?: string;
   nonce?: string;
   expiration?: number;
+  email?: string;
+  emailVerified?: boolean;
 }) => Promise<string>;
 let verifier: GoogleOidcVerifier;
 beforeAll(async () => {
@@ -29,8 +31,8 @@ beforeAll(async () => {
   sign = async (claims = {}) =>
     new SignJWT({
       nonce: claims.nonce ?? "fixture-nonce",
-      email: " FIXTURE@EXAMPLE.COM ",
-      email_verified: true,
+      email: claims.email ?? " FIXTURE@EXAMPLE.COM ",
+      email_verified: claims.emailVerified ?? true,
     })
       .setProtectedHeader({ alg: "RS256", kid: "fixture" })
       .setSubject("provider-subject")
@@ -68,5 +70,34 @@ describe("Google OIDC adapter with real SDK verification", () => {
         "fixture-nonce",
       ),
     ).rejects.toMatchObject({ status: 401 });
+  });
+  it("verifies GIS id_token without a nonce and requires a verified email", async () => {
+    expect(await verifier.verifyIdToken(await sign())).toMatchObject({
+      subject: "provider-subject",
+      email: "fixture@example.com",
+      verified: true,
+    });
+    await expect(
+      verifier.verifyIdToken(await sign({ emailVerified: false })),
+    ).rejects.toMatchObject({ status: 401 });
+    await expect(verifier.verifyIdToken(await sign({ email: " " }))).rejects.toMatchObject({
+      status: 401,
+    });
+  });
+  it("rejects invalid GIS tokens and reports missing client configuration as unavailable", async () => {
+    await expect(verifier.verifyIdToken("invalid-token")).rejects.toMatchObject({ status: 401 });
+    await expect(
+      verifier.verifyIdToken(await sign({ audience: "attacker" })),
+    ).rejects.toMatchObject({ status: 401 });
+    const unconfigured = new GoogleOidcVerifier();
+    const token = await sign();
+    await expect(unconfigured.verifyIdToken(token)).rejects.toMatchObject({
+      status: 503,
+      code: "AUTH_UNAVAILABLE",
+    });
+    await expect(unconfigured.verify(token, "fixture-nonce")).rejects.toMatchObject({
+      status: 503,
+      code: "AUTH_UNAVAILABLE",
+    });
   });
 });

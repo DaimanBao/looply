@@ -10,7 +10,7 @@ const schema = z.object({
   AUTH_JWT_SECRET: z.string().min(48),
   AUTH_OTP_PEPPER: z.string().min(48),
   AUTH_ISSUER: z.string().min(1).default("looply"),
-  GOOGLE_CLIENT_ID: z.string().min(1),
+  GOOGLE_CLIENT_ID: optionalSecret,
   AUTH_IP_LIMIT: z.coerce.number().int().min(1).max(10000).default(60),
   AUTH_IP_WINDOW_SECONDS: z.coerce.number().int().min(1).max(86400).default(60),
   AUTH_PASSWORD_LIMIT: z.coerce.number().int().min(1).max(1000).default(10),

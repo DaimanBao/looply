@@ -43,7 +43,7 @@ Tiêu chí kiểm chứng: bảo vệ route, OTP không có đường tắt, t�
 ## Chạy Development
 
 1. Chạy PostgreSQL/Redis theo [Backend README](../backend/README.md). Database local phải là `looply_dev`, có migration đã duyệt và catalog 34 tỉnh/thành. Frontend/server không tự migrate hoặc seed.
-2. Cấu hình Backend `.env`: JWT secret/OTP pepper độc lập, `REDIS_URL` local, `AUTH_ALLOWED_ORIGINS=http://localhost:4200`, `CORS_ORIGINS=http://localhost:4200`, `CORS_CREDENTIALS=true`, `SMS_PROVIDER=fake`, `EMAIL_PROVIDER=fake`, `MEDIA_PROVIDER=local`. `GOOGLE_CLIENT_ID` vẫn bắt buộc ở Backend; khi chưa có ID thật, dùng giá trị Development riêng không thuộc client Google thực tế và không gọi các endpoint Google.
+2. Cấu hình Backend `.env`: JWT secret/OTP pepper độc lập, `REDIS_URL` local, `AUTH_ALLOWED_ORIGINS=http://localhost:4200`, `CORS_ORIGINS=http://localhost:4200`, `CORS_CREDENTIALS=true`, `SMS_PROVIDER=fake`, `EMAIL_PROVIDER=fake`, `MEDIA_PROVIDER=local`. `GOOGLE_CLIENT_ID` dùng cho Google User và Google Sign-In (`POST /api/auth/google`); nếu thiếu, endpoint Google trả 503 `AUTH_UNAVAILABLE`. Frontend đọc `GOOGLE_CLIENT_ID` (hoặc alias `VITE_GOOGLE_CLIENT_ID`) từ `frontend/.env` khi build để render nút Google Identity Services trên trang đăng nhập/đăng ký.
 3. Muốn nhập OTP thủ công, bật [CLI inspector Development](../backend/src/development/README.md); lấy challengeId từ Network metadata rồi đọc mã bằng CLI riêng. Looply không hiển thị OTP, dùng mã cố định hoặc bỏ qua xác minh.
 4. Chạy Backend ở cổng 3000. Tại `frontend/`, chạy `npm ci` khi cần cài dependencies, rồi `npm start`. Mở `http://localhost:4200`.
 

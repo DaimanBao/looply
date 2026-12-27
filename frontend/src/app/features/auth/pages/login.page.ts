@@ -8,9 +8,10 @@ import { usernameValidator, phoneValidator } from '../../../shared/validation/ac
 import { ActionState } from '../../../shared/ui/action-state';
 import { Feedback } from '../../../shared/ui/feedback';
 import { OtpInput } from '../components/otp-input';
+import { GoogleButton } from '../components/google-button';
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, Feedback, OtpInput],
+  imports: [ReactiveFormsModule, RouterLink, Feedback, OtpInput, GoogleButton],
   templateUrl: './login.page.html',
 })
 export class LoginPage {
@@ -18,6 +19,7 @@ export class LoginPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   readonly deletionRequested = this.route.snapshot.queryParamMap.has('deletionRequested');
+  readonly returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
   readonly state = new ActionState();
   readonly mode = signal<'password' | 'phone'>('password');
   readonly proof = signal<OtpProof | null>(null);

@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
+import type { GoogleAccount, Prisma, Province, User } from "../../generated/prisma/client";
 import type {
   registerSchema,
   passwordLoginSchema,
   phoneLoginSchema,
   googleSchema,
+  googleSignInSchema,
 } from "./auth.schema";
-import type { AuthRepository } from "./auth.repository";
 import type { SessionService } from "./session.service";
 import type { EphemeralAuth } from "./redis/ephemeral-auth";
 import type { GoogleVerifier, PasswordScreen, Principal } from "./auth.types";
@@ -15,15 +16,38 @@ import { hashPassword, verifyPassword } from "./security/password";
 import { otpBinding } from "./otp.service";
 import { lockResources } from "../../shared/database/locks";
 import { AppError } from "../../shared/errors/app-error";
+import type { DatabaseTransaction } from "../../shared/database/prisma";
+
+type IdentityRepository = {
+  transaction<T>(run: (tx: DatabaseTransaction) => Promise<T>): Promise<T>;
+  lock(tx: DatabaseTransaction, userId: string, extra?: string[]): Promise<void>;
+  lockContact(tx: DatabaseTransaction, userId: string, destination: string): Promise<void>;
+  user(where: Prisma.UserWhereUniqueInput, tx?: DatabaseTransaction): Promise<User | null>;
+  contact(destination: string, tx?: DatabaseTransaction): Promise<User | null>;
+  google(
+    subject: string,
+    tx?: DatabaseTransaction,
+  ): Promise<(GoogleAccount & { user: User }) | null>;
+  googleForUser(userId: string, tx?: DatabaseTransaction): Promise<GoogleAccount | null>;
+  province(code: string, tx?: DatabaseTransaction): Promise<Province | null>;
+  createUser(data: Prisma.UserUncheckedCreateInput, tx: DatabaseTransaction): Promise<User>;
+  linkGoogle(userId: string, subject: string, tx: DatabaseTransaction): Promise<GoogleAccount>;
+  verifiedContact(userId: string, destination: string, tx: DatabaseTransaction): Promise<void>;
+};
+type IdentitySessions = Pick<SessionService, "create" | "requireCurrent">;
+type IdentityEphemeral = Pick<
+  EphemeralAuth,
+  "issueProof" | "consumeProof" | "consumeReauth" | "consumeOtp" | "limit"
+> & { readonly limits: EphemeralAuth["limits"] };
 
 export class IdentityService {
   private readonly dummyHash = hashPassword(randomUUID());
 
   /** Nhận tường minh các giao diện provider và service lưu trữ. */
   constructor(
-    private readonly repository: AuthRepository,
-    private readonly sessions: SessionService,
-    private readonly ephemeral: EphemeralAuth,
+    private readonly repository: IdentityRepository,
+    private readonly sessions: IdentitySessions,
+    private readonly ephemeral: IdentityEphemeral,
     private readonly google: GoogleVerifier,
     private readonly passwords: PasswordScreen,
   ) {}
@@ -148,6 +172,49 @@ export class IdentityService {
       );
       if (identity.verified && identity.email)
         await this.repository.verifiedContact(user.id, identity.email, tx);
+      await this.repository.linkGoogle(user.id, identity.subject, tx);
+      return this.sessions.create(user, tx);
+    });
+  }
+
+  /** Đăng nhập/đăng ký bằng Google Identity Services: ưu tiên subject đã liên kết, sau đó email đã xác minh. */
+  async googleSignIn(input: z.infer<typeof googleSignInSchema>) {
+    const identity = await this.google.verifyIdToken(input.credential);
+    const email = identity.email?.trim().toLowerCase();
+    if (!identity.verified || !email) throw unauthorized();
+    const userId = randomUUID();
+    return this.repository.transaction(async (tx) => {
+      await lockResources(tx, [`google:${identity.subject}`, `email:${email}`]);
+      const linked = await this.repository.google(identity.subject, tx);
+      if (linked) {
+        await this.repository.lock(tx, linked.userId);
+        const user = await this.repository.user({ id: linked.userId }, tx);
+        if (!user) throw unauthorized();
+        return this.sessions.create(user, tx);
+      }
+      const owner = await this.repository.contact(email, tx);
+      if (owner) {
+        await this.repository.lock(tx, owner.id);
+        const current = await this.repository.user({ id: owner.id }, tx);
+        if (!current) throw unauthorized();
+        const existing = await this.repository.googleForUser(current.id, tx);
+        if (existing && existing.googleSubject !== identity.subject)
+          throw conflict("This Google identity cannot be linked.");
+        if (!existing) await this.repository.linkGoogle(current.id, identity.subject, tx);
+        return this.sessions.create(current, tx);
+      }
+      await this.repository.lockContact(tx, userId, email);
+      const user = await this.repository.createUser(
+        {
+          id: userId,
+          username: `g_${randomUUID().replaceAll("-", "").slice(0, 24)}`,
+          displayName: [...(identity.name?.trim() || "Người dùng Google")].slice(0, 60).join(""),
+          email,
+          emailVerifiedAt: new Date(),
+        },
+        tx,
+      );
+      await this.repository.verifiedContact(user.id, email, tx);
       await this.repository.linkGoogle(user.id, identity.subject, tx);
       return this.sessions.create(user, tx);
     });

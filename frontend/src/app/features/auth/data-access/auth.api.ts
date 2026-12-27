@@ -41,6 +41,13 @@ export class AuthApi {
     );
   }
 
+  /** Gửi id_token Google Identity Services để đăng nhập hoặc tự tạo tài khoản qua API thật. */
+  googleLogin(credential: string): Promise<SessionTokens> {
+    return this.session.establish(() =>
+      this.http.post<unknown>(`${this.base}/google`, { credential }, this.publicOptions()),
+    );
+  }
+
   /** Gửi dữ liệu đăng ký đã xác minh và để server thiết lập cookie. */
   register(input: Registration): Promise<SessionTokens> {
     return this.session.establish(() =>

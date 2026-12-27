@@ -36,6 +36,7 @@ export interface MessageProvider {
 }
 export interface GoogleVerifier {
   verify(credential: string, nonce: string): Promise<GoogleIdentity>;
+  verifyIdToken(credential: string): Promise<GoogleIdentity>;
 }
 export interface PasswordScreen {
   check(password: string): Promise<void>;
