@@ -23,7 +23,16 @@
 @if (store.loading()) {
   <p role="status">Đang tải bài theo dõi…</p>
 } @else if (!store.error() && !rows().length) {
-  <p role="status">Chưa có bài đăng theo dõi hiển thị. Bạn có thể tìm thêm trong Khám phá.</p>
+  <div class="empty-state-card" role="status">
+    <div class="empty-state-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+      </svg>
+    </div>
+    <h2>Chưa có bài đăng theo dõi hiển thị</h2>
+    <p>Lưu lại những món đồ bạn quan tâm để dễ dàng theo dõi khi cần.</p>
+    <a routerLink="/" class="button primary">Khám phá đồ dùng</a>
+  </div>
 }
 @if (store.cursor() && !store.error()) {
   <button class="secondary" type="button" (click)="store.loadMore()" [disabled]="store.loading()">

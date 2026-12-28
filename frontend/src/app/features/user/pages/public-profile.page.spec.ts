@@ -35,6 +35,9 @@ describe('Public profile route reuse', () => {
     await vi.waitFor(() =>
       expect(harness.routeNativeElement?.textContent).toContain('Hồ sơ hiện tại'),
     );
+    http
+      .expectOne(`/api/listings?authorId=${second}&sort=NEWEST`)
+      .flush({ data: [], pagination: { nextCursor: null } });
     old.flush({
       id: first,
       displayName: 'Hồ sơ cũ',

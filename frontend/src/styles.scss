@@ -1,13 +1,22 @@
 :root {
-  --green: #226649;
-  --green-dark: #164c35;
-  --ink: #20362d;
-  --muted: #68776f;
-  --line: #dfe6df;
-  --surface: #f5f7f2;
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  --sky: #0284c7;
+  --sky-hover: #0369a1;
+  --sky-light: #38bdf8;
+  --sky-tint: #e0f2fe;
+  --sky-pale: #bae6fd;
+  --bg: #f6f9fc;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --danger: #dc2626;
+  /* Giữ bí danh tương thích cho các module con */
+  --green: var(--sky);
+  --green-dark: var(--sky-hover);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   color: var(--ink);
-  background: #fafbf8;
+  background: var(--bg);
   line-height: 1.6;
   font-synthesis: none;
 }
@@ -46,8 +55,8 @@ a {
   text-underline-offset: 3px;
 }
 :focus-visible {
-  outline: 3px solid #b77b21;
-  outline-offset: 3px;
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
 }
 h1,
 h2,
@@ -91,12 +100,12 @@ small {
   background: var(--surface);
 }
 .danger {
-  background: #a52c36;
+  background: var(--danger);
   color: white;
 }
 .danger-outline {
-  border-color: #e6bcc0;
-  color: #96303a;
+  border-color: #fecaca;
+  color: var(--danger);
   background: #fff;
 }
 .text-button {
@@ -122,11 +131,11 @@ small {
   margin-bottom: 20px;
 }
 .card {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 18px;
-  padding: 32px;
-  box-shadow: 0 8px 30px #233d2d04;
+  border-radius: 16px;
+  padding: 28px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
   margin-bottom: 24px;
 }
 .form-card {
@@ -216,8 +225,8 @@ legend {
   margin-bottom: 0;
 }
 .notice {
-  background: #f0f5ef;
-  border: 1px solid #d5e3d4;
+  background: var(--sky-tint);
+  border: 1px solid var(--sky-pale);
   border-radius: 10px;
   padding: 16px;
   margin: 20px 0;
@@ -343,8 +352,8 @@ app-avatar {
 .avatar-placeholder {
   display: grid;
   place-items: center;
-  background: #e9efdf;
-  color: var(--green);
+  background: var(--sky-tint);
+  color: var(--sky);
   font-size: 2rem;
   font-weight: 600;
 }
@@ -404,6 +413,71 @@ app-avatar {
   text-align: center;
   padding: 50px 20px;
   color: var(--muted);
+}
+.empty-state-card {
+  grid-column: 1 / -1;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 48px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+.empty-state-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--sky-tint);
+  color: var(--sky);
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+}
+.empty-state-icon svg {
+  width: 28px;
+  height: 28px;
+}
+.empty-state-card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--ink);
+}
+.empty-state-card p {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  max-width: 380px;
+}
+.interactive-row-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.interactive-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 500;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.interactive-row:hover {
+  background: var(--surface-muted);
+  color: var(--sky);
+}
+.interactive-row.danger-link {
+  color: var(--danger);
+}
+.interactive-row.danger-link:hover {
+  background: #fef2f2;
+  color: var(--danger);
 }
 @media (max-width: 800px) {
   .auth-layout {

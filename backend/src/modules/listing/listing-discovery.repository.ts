@@ -39,6 +39,7 @@ export function discoveryStatement(
   if ("q" in query) {
     if (query.q)
       filters.push(Prisma.sql`l."searchTitle" LIKE ${titlePattern(query.q)} ESCAPE ${"\\"}`);
+    if (query.authorId) filters.push(Prisma.sql`l."ownerId" = ${query.authorId}::uuid`);
     if (query.type) filters.push(Prisma.sql`l.type = ${query.type}::"ListingType"`);
     if (query.rentalUnit)
       filters.push(Prisma.sql`l."rentalUnit" = ${query.rentalUnit}::"RentalUnit"`);

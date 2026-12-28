@@ -12,6 +12,26 @@
   align-items: flex-end;
   gap: 10px;
 }
+.quick-replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.quick-chip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+.quick-chip:hover {
+  background: var(--sky-tint);
+  border-color: var(--sky-pale);
+  color: var(--sky);
+}
 .composer textarea {
   min-height: 44px;
   max-height: 112px;
@@ -19,10 +39,10 @@
   overflow-y: auto;
   flex: 1;
   min-width: 0;
-  border-radius: 18px;
-  border: 1px solid #dce6de;
-  background: #f7faf6;
-  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
+  padding: 10px 18px;
   margin: 0;
   line-height: 1.5;
   font-size: 0.95rem;
@@ -36,9 +56,9 @@
   font-size: 1.7rem;
   cursor: pointer;
   margin: 0;
-  color: var(--green);
+  color: var(--sky);
   border-radius: 50%;
-  background: #f0f5ef;
+  background: var(--sky-tint);
 }
 .send-button {
   width: 44px;

@@ -1,8 +1,10 @@
-<a routerLink="/">← Khám phá bài đăng</a>
-<p>
-  <a routerLink="/account/followed-listings">Bài đăng đang theo dõi</a> ·
+<nav class="detail-breadcrumb" aria-label="Điều hướng bài đăng">
+  <a routerLink="/">← Khám phá bài đăng</a>
+  <span class="sep" aria-hidden="true">·</span>
+  <a routerLink="/account/followed-listings">Bài đăng đang theo dõi</a>
+  <span class="sep" aria-hidden="true">·</span>
   <a routerLink="/account/listings">Bài đăng của tôi</a>
-</p>
+</nav>
 @if (loading()) {
   <p role="status" class="detail-status">Đang tải bài đăng…</p>
 }
@@ -20,44 +22,59 @@
 }
 @if (listing(); as item) {
   <article class="detail-layout">
-    <app-listing-gallery [listing]="item" />
+    <div class="media-box">
+      <app-listing-gallery [listing]="item" />
+    </div>
     <div class="detail-content">
       @if (item.status === 'HIDDEN') {
         <p class="notice warning" role="status">
           Bài đăng đang ẩn. Chỉ hiển thị theo quyền truy cập của bạn.
         </p>
       }
-      <span class="eyebrow">{{ typeLabels[item.type] }} · {{ item.type }}</span>
+      <span class="type-pill">{{ typeLabels[item.type] }}</span>
       <h1>{{ item.title }}</h1>
       <p class="detail-price"><app-listing-price [listing]="item" /></p>
-      <app-listing-follow [listing]="item" />
-      <app-start-chat [listingId]="item.id" [userId]="item.owner.id" />
-      <p>{{ item.province.name }}</p>
-      <p class="muted">
+      <div class="detail-actions">
+        <app-listing-follow [listing]="item" />
+        <app-start-chat [listingId]="item.id" [userId]="item.owner.id" />
+      </div>
+      <p class="meta-line">{{ item.province.name }}</p>
+      <p class="muted meta-line">
         Đăng
         <time [attr.datetime]="item.createdAt">{{
           item.createdAt | date: 'dd/MM/yyyy HH:mm'
         }}</time>
       </p>
       @if (item.updatedAt !== item.createdAt) {
-        <p class="muted">
+        <p class="muted meta-line">
           Cập nhật
           <time [attr.datetime]="item.updatedAt">{{
             item.updatedAt | date: 'dd/MM/yyyy HH:mm'
           }}</time>
         </p>
       }
-      <h2>Mô tả</h2>
-      <p class="description">{{ item.description }}</p>
-      <h2>Người đăng</h2>
-      <p>
-        <a [routerLink]="['/users', item.owner.id]">{{ item.owner.displayName }}</a>
-      </p>
-      @if (item.contactPhone) {
-        <p>
-          Liên hệ công khai: <a [href]="'tel:' + item.contactPhone">{{ item.contactPhone }}</a>
-        </p>
-      }
+
+      <section class="detail-section">
+        <h2>Mô tả</h2>
+        <p class="description">{{ item.description }}</p>
+      </section>
+
+      <section class="detail-section">
+        <h2>Người đăng</h2>
+        <div class="seller-row">
+          <span class="seller-avatar" aria-hidden="true">{{
+            item.owner.displayName.slice(0, 1).toUpperCase()
+          }}</span>
+          <a [routerLink]="['/users', item.owner.id]" class="seller-name">{{
+            item.owner.displayName
+          }}</a>
+        </div>
+        @if (item.contactPhone) {
+          <p class="contact-line">
+            Liên hệ công khai: <a [href]="'tel:' + item.contactPhone">{{ item.contactPhone }}</a>
+          </p>
+        }
+      </section>
     </div>
   </article>
 }

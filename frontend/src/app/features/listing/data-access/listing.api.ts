@@ -34,6 +34,19 @@ export class ListingApi {
     });
   }
 
+  /** Lấy danh sách bài đăng công khai đang hiển thị của một thành viên theo authorId. */
+  byAuthor(authorId: string, after?: string): Observable<ListingPage> {
+    let params = new HttpParams().set('authorId', authorId).set('sort', 'NEWEST');
+    if (after) params = params.set('after', after);
+    return defer(() => {
+      const read = this.follows.beginRead();
+      return this.http.get<unknown>(`${this.base}/listings`, { params }).pipe(
+        map((value) => decodeListingPage(value)),
+        tap((page) => this.follows.accept(page.data, read)),
+      );
+    });
+  }
+
   /** Để Backend chuẩn hóa dấu tiếng Việt và lọc quyền hiển thị. */
   suggestions(q: string): Observable<ListingSuggestion[]> {
     return this.http

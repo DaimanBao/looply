@@ -6,14 +6,13 @@
 }
 .chat-workspace {
   display: grid;
-  grid-template-columns: minmax(280px, 32%) minmax(0, 1fr);
+  grid-template-columns: 320px minmax(0, 1fr);
   width: 100%;
+  height: calc(100vh - 56px);
   min-height: 0;
   overflow: hidden;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  box-shadow: 0 12px 50px #20362d08;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
 }
 .inbox-panel {
   min-height: 0;
@@ -25,7 +24,7 @@
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  background: #fafcf9;
+  background: var(--bg);
 }
 .welcome {
   display: flex;
@@ -35,7 +34,7 @@
   justify-content: center;
   padding: 32px;
   text-align: center;
-  background: radial-gradient(ellipse at 50% 45%, #eef5e9, transparent 65%);
+  background: radial-gradient(ellipse at 50% 45%, var(--sky-tint), transparent 65%);
 }
 .welcome-mark {
   display: grid;
@@ -43,10 +42,10 @@
   width: 88px;
   height: 88px;
   margin-bottom: 32px;
-  background: #e1edde;
-  border-radius: 30px;
-  font-size: 4rem;
-  color: var(--green);
+  background: var(--sky-tint);
+  border-radius: 28px;
+  font-size: 3.5rem;
+  color: var(--sky);
 }
 .welcome .eyebrow {
   font-size: 0.63rem;

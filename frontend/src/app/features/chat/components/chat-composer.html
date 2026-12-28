@@ -16,6 +16,32 @@
   @if (error()) {
     <p class="composer-error" role="alert">{{ error() }}</p>
   }
+  <div class="quick-replies" role="group" aria-label="Gợi ý trả lời nhanh">
+    <button
+      type="button"
+      class="quick-chip"
+      [disabled]="busy()"
+      (click)="content().setValue('Món này còn không?'); textarea.focus()"
+    >
+      Món này còn không?
+    </button>
+    <button
+      type="button"
+      class="quick-chip"
+      [disabled]="busy()"
+      (click)="content().setValue('Có thương lượng được không?'); textarea.focus()"
+    >
+      Có thương lượng được không?
+    </button>
+    <button
+      type="button"
+      class="quick-chip"
+      [disabled]="busy()"
+      (click)="content().setValue('Mình muốn hẹn xem đồ'); textarea.focus()"
+    >
+      Mình muốn hẹn xem đồ
+    </button>
+  </div>
   <div class="composer-row">
     <label
       class="attach-button"

@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import type { PublicProfile } from '../../../core/http/api.models';
 import { SessionService } from '../../../core/auth/session.service';
 import { ActionState } from '../../../shared/ui/action-state';
@@ -9,17 +10,23 @@ import { UserApi } from '../data-access/user.api';
 import { Avatar } from '../components/avatar';
 import { apiError } from '../../../core/http/api-error';
 import { StartChat } from '../../chat/public-api';
+import { ListingCard } from '../../listing/components/listing-card';
+import { ListingApi } from '../../listing/data-access/listing.api';
+import type { ListingPage } from '../../listing/models/listing.models';
 
 @Component({
-  imports: [RouterLink, Feedback, Avatar, StartChat],
+  imports: [RouterLink, Feedback, Avatar, StartChat, ListingCard],
   templateUrl: './public-profile.page.html',
+  styleUrl: './public-profile.page.scss',
 })
 export class PublicProfilePage {
   private readonly api = inject(UserApi);
+  private readonly listingApi = inject(ListingApi);
   private readonly route = inject(ActivatedRoute);
   readonly auth = inject(SessionService);
   readonly state = new ActionState();
   readonly profile = signal<PublicProfile | null>(null);
+  readonly listings = signal<ListingPage['data']>([]);
   readonly isOwner = signal(false);
   readonly blocked = signal(false);
   readonly confirm = signal<'unfollow' | 'block' | null>(null);
@@ -38,6 +45,7 @@ export class PublicProfilePage {
   async load(): Promise<void> {
     const revision = ++this.revision;
     this.profile.set(null);
+    this.listings.set([]);
     this.isOwner.set(false);
     this.blocked.set(false);
     this.confirm.set(null);
@@ -49,6 +57,13 @@ export class PublicProfilePage {
       if (revision === this.revision) {
         this.isOwner.set(owner?.id === user.id);
         this.profile.set(user);
+        void firstValueFrom(this.listingApi.byAuthor(user.id))
+          .then((page) => {
+            if (revision === this.revision) this.listings.set(page.data);
+          })
+          .catch(() => {
+            /* Giữ trạng thái trống nếu chưa tải được bài đăng công khai. */
+          });
       }
     } catch (error) {
       if (revision === this.revision) this.state.error.set(apiError(error));
