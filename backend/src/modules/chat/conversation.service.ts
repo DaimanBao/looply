@@ -118,6 +118,16 @@ export class ConversationService {
     });
   }
 
+  /** Ẩn toàn bộ hội thoại của caller; đối phương và lịch sử không bị thay đổi. */
+  async hideAll(principal: Principal): Promise<void> {
+    const repository = this.access.repository;
+    await repository.transaction(async (tx) => {
+      await repository.locks(tx, [principal.userId]);
+      await this.access.sessions.requireCurrent(principal, tx);
+      await repository.hideAll(principal.userId, await repository.now(tx), tx);
+    });
+  }
+
   /** Tính số chưa đọc từ cursor thực thay vì counter dễ mất đồng bộ khi hide/restore. */
   private async dto(row: ConversationRow, userId: string, tx: DatabaseTransaction) {
     const unread = await this.access.repository.unreadCounts([row], userId, tx);

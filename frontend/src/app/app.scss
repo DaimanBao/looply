@@ -16,7 +16,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  background: rgba(255, 255, 255, 0.95);
+  background: var(--topbar-bg);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
@@ -84,7 +84,7 @@
 }
 
 .topbar-search input:focus {
-  background: #ffffff;
+  background: var(--surface-elevated);
   border-color: var(--sky);
   outline: none;
 }
@@ -165,10 +165,10 @@
   right: 0;
   top: calc(100% + 8px);
   width: 180px;
-  background: #ffffff;
+  background: var(--surface-elevated);
   border: 1px solid var(--line);
   border-radius: 12px;
-  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.1);
+  box-shadow: 0 10px 25px var(--shadow-card);
   padding: 6px;
   display: flex;
   flex-direction: column;
@@ -218,7 +218,9 @@
   top: 56px;
   height: calc(100dvh - 56px);
   overflow-y: auto;
-  transition: width 0.2s ease, padding 0.2s ease;
+  transition:
+    width 0.2s ease,
+    padding 0.2s ease;
 }
 
 .sidebar.collapsed {
@@ -267,7 +269,9 @@
   text-decoration: none;
   font-size: 0.92rem;
   font-weight: 500;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .sidebar.collapsed .sidebar-nav a {
@@ -326,7 +330,7 @@
   top: -100px;
   left: 10px;
   z-index: 100;
-  background: white;
+  background: var(--surface);
   padding: 12px;
 }
 
@@ -344,14 +348,18 @@
   height: 42px;
   padding: 0;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--surface-elevated);
   border: 1px solid var(--line);
   color: var(--muted);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 4px 14px var(--shadow-card);
   opacity: 0;
   pointer-events: none;
   transform: translateY(8px);
-  transition: opacity 0.2s ease, transform 0.2s ease, color 0.15s ease, border-color 0.15s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .back-to-top.visible {
@@ -384,7 +392,7 @@
     display: block;
     position: fixed;
     inset: 56px 0 0 0;
-    background: rgba(15, 23, 42, 0.35);
+    background: var(--overlay);
     z-index: 45;
   }
 

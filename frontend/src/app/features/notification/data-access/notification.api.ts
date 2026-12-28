@@ -46,6 +46,11 @@ export class NotificationApi {
     return firstValueFrom(this.http.delete<void>(`${this.base}/${id}`));
   }
 
+  /** Xóa mềm toàn bộ notification của tài khoản hiện tại. */
+  removeAll() {
+    return firstValueFrom(this.http.delete<void>(this.base));
+  }
+
   /** Đích được server kiểm tra quyền hiện tại; client không dùng URL tùy ý. */
   async target(id: string) {
     const row = record(await firstValueFrom(this.http.get<unknown>(`${this.base}/${id}/target`)));

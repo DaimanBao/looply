@@ -12,6 +12,7 @@ All `/api/notifications` endpoints require Bearer auth, current session, ACTIVE 
 | GET /notifications/unread-count | — | `{count}` |
 | PUT /notifications/read-all | `{through: ISO timestamp}`; preserve list `asOf` | 204 |
 | PUT /notifications/{notificationId}/read | `{expectedEventId:UUID|null}` from item | 204; 409 if new event exists |
+| DELETE /notifications | — | 204, idempotent soft delete all caller's notifications; preserves source data |
 | DELETE /notifications/{notificationId} | — | 204, idempotent soft delete |
 | GET /notifications/{notificationId}/target | — | `{conversationId,messageId:null|UUID}` or 404 if target unavailable |
 

@@ -3,7 +3,7 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: #fff;
+  background: var(--surface);
 }
 .inbox-heading {
   display: flex;
@@ -23,9 +23,27 @@ h1 {
 .heading-dot {
   color: var(--green);
 }
+.inbox-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hide-all {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  padding: 7px 11px;
+  font-size: 0.72rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.hide-all:hover:not(:disabled) {
+  color: var(--danger-text);
+  border-color: var(--danger-line);
+}
 .refresh {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   width: 40px;
   height: 40px;
   padding: 0;
@@ -38,7 +56,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #f3f6f3;
+  background: var(--surface-muted);
   padding: 0 14px;
   border-radius: 12px;
 }
@@ -70,7 +88,7 @@ h1 {
   white-space: nowrap;
 }
 .inbox-tabs button[aria-pressed='true'] {
-  background: #e9f2eb;
+  background: var(--success-bg);
   color: var(--green-dark);
 }
 .conversation-list {
@@ -98,10 +116,10 @@ h1 {
   margin-bottom: 4px;
 }
 .conversation-row:hover {
-  background: #f4f7f3;
+  background: var(--surface-hover-soft);
 }
 .conversation-row.selected {
-  background: #eaf3ed;
+  background: var(--surface-selected);
   box-shadow: inset 3px 0 var(--green);
 }
 .conversation-row a {
@@ -116,14 +134,23 @@ h1 {
 .peer-avatar {
   width: 44px;
   height: 44px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+span.peer-avatar {
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  background: #e7eddf;
-  color: var(--green-dark);
-  flex-shrink: 0;
+  background: var(--accent-avatar-bg);
+  color: var(--accent-avatar-ink);
   font-weight: 700;
   font-size: 0.86rem;
+}
+.peer-avatar ::ng-deep .avatar {
+  width: 44px;
+  height: 44px;
+  font-size: 0.86rem;
+  background: var(--accent-avatar-bg);
+  color: var(--accent-avatar-ink);
 }
 .row-content {
   flex: 1;
@@ -156,7 +183,7 @@ time {
   color: var(--muted);
 }
 .row-subtitle {
-  color: #455c4e;
+  color: var(--muted);
   margin-top: 3px;
 }
 .row-summary {
@@ -168,7 +195,7 @@ time {
 }
 .unread-badge {
   background: var(--green);
-  color: white;
+  color: var(--on-primary);
   font-size: 0.7rem;
   min-width: 22px;
   height: 22px;
@@ -204,7 +231,7 @@ time {
 }
 .inbox-empty > span {
   font-size: 3rem;
-  color: #9bb8a5;
+  color: var(--empty-icon);
 }
 .inbox-empty p:last-child {
   font-size: 0.8rem;
@@ -218,7 +245,7 @@ time {
 }
 .inbox-feedback {
   padding: 12px 20px;
-  color: #96303a;
+  color: var(--danger-text);
   font-size: 0.85rem;
   margin: 0;
 }

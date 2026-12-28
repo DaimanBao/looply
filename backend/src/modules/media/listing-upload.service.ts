@@ -3,6 +3,7 @@ import type { ListingMediaService } from "./listing-media.service";
 import type { ListingMediaRepository } from "./listing-media.repository";
 import { optimizeListingImage } from "./listing-image";
 import { AppError } from "../../shared/errors/app-error";
+import { defaultListingLimits, type ListingLimits, type ListingLimitsSource } from "../settings";
 import { open, readFile } from "node:fs/promises";
 import { inspectListingVideo, videoSignature } from "./listing-video";
 
@@ -12,10 +13,12 @@ export class ListingUploadService {
     private readonly lifecycle: ListingMediaService,
     private readonly repository: ListingMediaRepository,
     private readonly sessions: SessionService,
+    private readonly settings?: ListingLimitsSource,
   ) {}
 
   /** Đưa nội dung thực qua giải mã ảnh hoặc probe/giải mã video có giới hạn trước khi đặt metadata database. */
   async uploadFile(principal: Principal, path: string, signal?: AbortSignal) {
+    const limits = await this.limits();
     const handle = await open(path, "r");
     const header = Buffer.alloc(16);
     try {
@@ -26,14 +29,18 @@ export class ListingUploadService {
     if (!videoSignature(header)) {
       const size = await open(path, "r");
       try {
-        if ((await size.stat()).size > 10 * 1024 * 1024)
-          throw new AppError(413, "PAYLOAD_TOO_LARGE", "Choose an image up to 10 MiB.");
+        if ((await size.stat()).size > limits.maxImageSizeMb * 1024 * 1024)
+          throw new AppError(
+            413,
+            "PAYLOAD_TOO_LARGE",
+            `Choose an image up to ${limits.maxImageSizeMb} MiB.`,
+          );
       } finally {
         await size.close();
       }
-      return this.upload(principal, await readFile(path));
+      return this.upload(principal, await readFile(path), limits);
     }
-    const video = await inspectListingVideo(path, signal);
+    const video = await inspectListingVideo(path, signal, limits);
     if (signal?.aborted)
       throw new AppError(503, "MEDIA_VIDEO_UNAVAILABLE", "Video upload was interrupted.");
     await this.current(principal);
@@ -52,8 +59,8 @@ export class ListingUploadService {
   }
 
   /** Chỉ trả định danh TEMP sau khi byte đã được server kiểm tra và trạng thái sẵn sàng được công bố. */
-  async upload(principal: Principal, input: Buffer) {
-    const images = await optimizeListingImage(input);
+  async upload(principal: Principal, input: Buffer, limits: ListingLimits = defaultListingLimits) {
+    const images = await optimizeListingImage(input, limits);
     await this.current(principal);
     const reservation = await this.lifecycle.reserve(principal.userId, images.detail.length);
     await this.lifecycle.write(reservation.id, principal.userId, images);
@@ -67,6 +74,16 @@ export class ListingUploadService {
       durationSeconds: null,
       expiresAt: reservation.expiresAt,
     };
+  }
+
+  /** Đọc giới hạn đã cache; fallback an toàn khi chưa có cấu hình động. */
+  private async limits(): Promise<ListingLimits> {
+    if (!this.settings) return { ...defaultListingLimits };
+    try {
+      return await this.settings.listingLimits();
+    } catch {
+      return { ...defaultListingLimits };
+    }
   }
 
   /** Dưới khóa User rồi Media, kiểm tra lại phiên trước khi xét hạn upload đã ghi storage. */

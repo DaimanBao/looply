@@ -59,7 +59,7 @@ export class ListingApi {
     return defer(() => {
       const read = this.follows.beginRead();
       return this.http.get<unknown>(`${this.base}/listings/${encodeURIComponent(id)}`).pipe(
-        map(decodeListingDetail),
+        map((value) => decodeListingDetail(value)),
         tap((listing) => this.follows.accept([listing], read)),
       );
     });

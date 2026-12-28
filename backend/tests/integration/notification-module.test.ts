@@ -170,6 +170,51 @@ describe("Notification PostgreSQL/HTTP integration", () => {
     expect((await list()).data).toHaveLength(1);
   });
 
+  it("soft deletes all own notifications idempotently without touching other accounts or source data", async () => {
+    const message = await send();
+    await drain();
+    await fixture.db.notification.createMany({
+      data: [
+        { recipientId: recipient.userId, type: "LISTING_UPDATED", conversationId },
+        { recipientId: recipient.userId, type: "TRANSACTION", conversationId },
+        { recipientId: sender.userId, type: "LISTING_UPDATED", conversationId },
+      ],
+    });
+    expect((await list()).data).toHaveLength(3);
+    const boundary = (await list()).asOf;
+    await request(fixture.app).delete("/api/notifications").expect(401);
+    await request(fixture.app)
+      .delete("/api/notifications")
+      .query({ unexpected: "value" })
+      .auth(token, { type: "bearer" })
+      .expect(400);
+    await request(fixture.app)
+      .delete("/api/notifications")
+      .auth(token, { type: "bearer" })
+      .expect(204);
+    await request(fixture.app)
+      .delete("/api/notifications")
+      .auth(token, { type: "bearer" })
+      .expect(204);
+    expect((await list()).data).toHaveLength(0);
+    expect((await list()).asOf).toBe(boundary);
+    expect(await fixture.notifications.service.count(recipient)).toEqual({ count: 0 });
+    expect(
+      await fixture.db.notification.count({
+        where: { recipientId: recipient.userId, deletedAt: { not: null } },
+      }),
+    ).toBe(3);
+    expect(
+      await fixture.db.notification.count({
+        where: { recipientId: sender.userId, deletedAt: null },
+      }),
+    ).toBe(1);
+    expect(await fixture.db.message.findUnique({ where: { id: message.id } })).not.toBeNull();
+    await send("Sau khi xóa tất cả");
+    await drain();
+    expect((await list()).data).toHaveLength(1);
+  });
+
   it("enforces REST authentication, ownership, strict input and validates current targets", async () => {
     await send();
     await drain();

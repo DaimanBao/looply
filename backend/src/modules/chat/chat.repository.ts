@@ -7,7 +7,7 @@ import { visibleUserWhere } from "../user";
 const conversationProjection = {
   participants: {
     include: {
-      user: { select: { id: true, displayName: true, status: true } },
+      user: { select: { id: true, displayName: true, status: true, avatarMediaId: true } },
       lastReadMessage: true,
       lastDeliveredMessage: true,
     },
@@ -192,6 +192,14 @@ export class ChatRepository {
   hide(conversationId: string, userId: string, now: Date, tx: DatabaseTransaction) {
     return tx.conversationParticipant.update({
       where: { conversationId_userId: { conversationId, userId } },
+      data: { hiddenAt: now },
+    });
+  }
+
+  /** Ẩn mọi hội thoại đang hiển thị của caller, giữ nguyên lịch sử và phía đối phương. */
+  hideAll(userId: string, now: Date, tx: DatabaseTransaction) {
+    return tx.conversationParticipant.updateMany({
+      where: { userId, hiddenAt: null },
       data: { hiddenAt: now },
     });
   }

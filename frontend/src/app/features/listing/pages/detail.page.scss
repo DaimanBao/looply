@@ -28,8 +28,8 @@
 }
 
 .media-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
   border-radius: 16px;
   padding: 12px;
   align-self: start;
@@ -44,8 +44,8 @@
   display: inline-block;
   padding: 4px 12px;
   border-radius: 999px;
-  background: #e0f2fe;
-  color: #0284c7;
+  background: var(--sky-tint);
+  color: var(--sky);
   font-size: 0.78rem;
   font-weight: 600;
   margin-bottom: 12px;
@@ -71,7 +71,7 @@
 }
 
 .detail-section {
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--line);
   padding-top: 20px;
   margin-top: 20px;
 }
@@ -92,13 +92,14 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #e0f2fe;
-  color: #0284c7;
-  font-weight: 700;
-  font-size: 0.9rem;
-  display: grid;
-  place-items: center;
   flex-shrink: 0;
+}
+.seller-avatar ::ng-deep .avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 0.9rem;
+  background: var(--sky-tint);
+  color: var(--sky);
 }
 
 .seller-name {

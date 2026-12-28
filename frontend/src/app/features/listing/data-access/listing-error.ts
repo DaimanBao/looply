@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { apiError } from '../../../core/http/api-error';
+import { DEFAULT_PUBLIC_CONFIG, type PublicConfig } from '../../../core/http/api.models';
 
 /** Đọc mã lỗi công khai, không phản chiếu thông điệp storage hoặc dữ liệu nhạy cảm. */
 export function listingErrorCode(error: unknown): string {
@@ -13,7 +14,7 @@ export function listingErrorCode(error: unknown): string {
 }
 
 /** Giải thích cách khắc phục lỗi Listing/Media đúng lifecycle hiện hành. */
-export function listingError(error: unknown): string {
+export function listingError(error: unknown, limits: PublicConfig = DEFAULT_PUBLIC_CONFIG): string {
   const messages: Record<string, string> = {
     LISTING_VERSION_CONFLICT: 'Bài đăng đã thay đổi. Tải lại dữ liệu trước khi thao tác tiếp.',
     LISTING_TYPE_LOCKED: 'Bài đã có hội thoại nên không thể đổi loại giao dịch. Hãy tải lại.',
@@ -25,9 +26,10 @@ export function listingError(error: unknown): string {
     MEDIA_VIDEO_UNAVAILABLE: 'Chưa xử lý được video. Hãy thử lại sau hoặc chọn tệp khác.',
   };
   if (error instanceof HttpErrorResponse) {
-    if (error.status === 413) return 'Tệp quá lớn: ảnh tối đa 10 MiB, video tối đa 100 MiB.';
+    if (error.status === 413)
+      return `Tệp quá lớn: ảnh tối đa ${limits.maxImageSizeMb} MiB, video tối đa ${limits.maxVideoSizeMb} MiB.`;
     if (error.status === 415)
-      return 'Tệp không hợp lệ. Chọn JPEG/PNG/WebP hoặc MP4/WebM tối đa 180 giây.';
+      return `Tệp không hợp lệ. Chọn JPEG/PNG/WebP hoặc MP4/WebM tối đa ${limits.maxVideoDurationSec} giây.`;
   }
   return messages[listingErrorCode(error)] ?? apiError(error);
 }

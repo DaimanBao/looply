@@ -4,7 +4,7 @@
 }
 .proposal-form {
   padding: 12px 24px;
-  background: #f0f5ed;
+  background: var(--surface-panel);
   border-bottom: 1px solid var(--line);
   max-height: 190px;
   overflow-y: auto;
@@ -14,7 +14,7 @@
   padding: 8px 12px;
 }
 .proposal-form > button {
-  background: #fff;
+  background: var(--surface);
   color: var(--green);
   border-color: var(--line);
 }

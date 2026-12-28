@@ -13,6 +13,7 @@ export function createChatRouter(
   router.use("/conversations", noStore, authenticate(sessions));
   router.post("/conversations", controller.create);
   router.get("/conversations", controller.inbox);
+  router.delete("/conversations", controller.hideAll);
   router.get("/conversations/:conversationId", controller.get);
   router.delete("/conversations/:conversationId", controller.hide);
   router.get("/conversations/:conversationId/messages", controller.history);

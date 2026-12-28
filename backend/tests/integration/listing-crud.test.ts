@@ -693,9 +693,9 @@ describe("Listing CRUD HTTP with real PostgreSQL", () => {
     ).toBe(0);
   });
 
-  it("handles five images, cover at any position, retained video and removal without freeing live references", async () => {
+  it("handles configured images, cover at any position, retained video and removal without freeing live references", async () => {
     const ids: string[] = [];
-    for (let index = 0; index < 5; index++) ids.push(await upload());
+    for (let index = 0; index < 3; index++) ids.push(await upload());
     const listing = await create(ids);
     const extra = await upload();
     await patch(listing.id, {
@@ -720,9 +720,9 @@ describe("Listing CRUD HTTP with real PostgreSQL", () => {
     });
     const retained = await patch(listing.id, {
       expectedVersion: 1,
-      media: { imageIds: ids, videoId: video.id, coverImageId: ids[4] },
+      media: { imageIds: ids, videoId: video.id, coverImageId: ids[2] },
     }).expect(200);
-    expect(retained.body.cover.id).toBe(ids[4]);
+    expect(retained.body.cover.id).toBe(ids[2]);
     expect(listingContract("ListingDetail").safeParse(retained.body).success).toBe(true);
     await patch(listing.id, {
       expectedVersion: 2,
@@ -788,6 +788,50 @@ describe("Listing CRUD HTTP with real PostgreSQL", () => {
     expect(
       (await fixture.db.mediaAsset.findUniqueOrThrow({ where: { id: video.id } })).deletedAt,
     ).not.toBeNull();
+  });
+
+  it("allows legacy listings above current media limits to edit content and remove media", async () => {
+    const firstImage = await upload();
+    const listing = await create([firstImage]);
+    const legacyIds = [firstImage];
+    for (let position = 1; position < 5; position++) {
+      const id = randomUUID();
+      await fixture.db.mediaAsset.create({
+        data: {
+          id,
+          uploadedById: actor.principal.userId,
+          purpose: "LISTING",
+          type: "IMAGE",
+          status: "ATTACHED",
+          listingId: listing.id,
+          storageKey: `listing/${randomUUID()}.webp`,
+          mimeType: "image/webp",
+          sizeBytes: 100,
+          position,
+          isCover: false,
+        },
+      });
+      legacyIds.push(id);
+    }
+    const edited = await patch(listing.id, {
+      expectedVersion: 1,
+      title: "Tiêu đề mới cho bài cũ",
+      description: "Mô tả mới cho bài đăng cũ vẫn còn đủ năm ảnh.",
+      media: { imageIds: legacyIds, videoId: null },
+    }).expect(200);
+    expect(
+      edited.body.media.filter((asset: { type: string }) => asset.type === "IMAGE"),
+    ).toHaveLength(5);
+    const removed = await patch(listing.id, {
+      expectedVersion: 2,
+      media: { imageIds: legacyIds.slice(1), videoId: null },
+    }).expect(200);
+    expect(removed.body.media).toHaveLength(4);
+    const fresh = await upload();
+    await patch(listing.id, {
+      expectedVersion: 3,
+      media: { imageIds: [...legacyIds.slice(1), fresh], videoId: null },
+    }).expect(400);
   });
 
   it("validates inactive province on edit while leaving the existing province independent of profile", async () => {

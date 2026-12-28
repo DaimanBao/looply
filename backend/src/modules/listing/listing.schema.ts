@@ -14,7 +14,7 @@ function text(min: number, max: number) {
 }
 export const manifestSchema = z
   .strictObject({
-    imageIds: z.array(listingId).min(1).max(5),
+    imageIds: z.array(listingId).min(1).max(20),
     coverImageId: listingId.optional(),
     videoId: listingId.nullable(),
   })

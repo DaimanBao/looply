@@ -51,6 +51,7 @@ describe('NotificationState', () => {
     read: ReturnType<typeof vi.fn>;
     readAll: ReturnType<typeof vi.fn>;
     remove: ReturnType<typeof vi.fn>;
+    removeAll: ReturnType<typeof vi.fn>;
     target: ReturnType<typeof vi.fn>;
   };
   let navigate: ReturnType<typeof vi.fn>;
@@ -67,6 +68,7 @@ describe('NotificationState', () => {
       read: vi.fn().mockResolvedValue(undefined),
       readAll: vi.fn().mockResolvedValue(undefined),
       remove: vi.fn().mockResolvedValue(undefined),
+      removeAll: vi.fn().mockResolvedValue(undefined),
       target: vi.fn().mockResolvedValue({ conversationId: id, messageId: id }),
     };
     navigate = vi.fn().mockResolvedValue(true);
@@ -203,6 +205,16 @@ describe('NotificationState', () => {
     expect(state.busy()).toBe(false);
     await state.readAll();
     expect(api.readAll).toHaveBeenCalledWith(page.asOf);
+  });
+
+  it('removes all notifications and refreshes list and unread count', async () => {
+    api.list.mockResolvedValueOnce({ ...page, data: [] });
+    api.count.mockResolvedValueOnce(0);
+    await state.removeAll();
+    expect(api.removeAll).toHaveBeenCalledTimes(1);
+    expect(state.items()).toEqual([]);
+    expect(state.count()).toBe(0);
+    expect(state.busy()).toBe(false);
   });
 
   it('never reads or navigates using a target response belonging to an old account', async () => {

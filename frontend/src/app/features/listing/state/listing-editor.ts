@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, OnDestroy, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import { SessionService } from '../../../core/auth/session.service';
+import { PublicConfigService } from '../../../core/config/public-config.service';
 import type { Province } from '../../../core/http/api.models';
 import { UserApi } from '../../user/public-api';
 import { MediaDraft } from '../../media/public-api';
@@ -17,6 +18,7 @@ export class ListingEditor implements OnDestroy {
   private readonly discovery = inject(ListingApi);
   private readonly user = inject(UserApi);
   private readonly session = inject(SessionService);
+  private readonly config = inject(PublicConfigService);
   readonly media = inject(MediaDraft);
   readonly form = listingForm();
   readonly listing = signal<ListingDetail | null>(null);
@@ -85,7 +87,7 @@ export class ListingEditor implements OnDestroy {
       this.ready.set(true);
     } catch (error) {
       if (epoch === this.epoch && identity === this.session.identityVersion())
-        this.error.set(listingError(error));
+        this.error.set(listingError(error, this.config.config()));
     } finally {
       if (epoch === this.epoch) this.loading.set(false);
     }
@@ -98,7 +100,7 @@ export class ListingEditor implements OnDestroy {
     const manifest = this.media.manifest();
     if (this.form.invalid || !manifest) {
       this.error.set(
-        'Kiểm tra các trường và chọn 1–5 ảnh đã upload; tệp lỗi/hết hạn cần bỏ hoặc chọn lại.',
+        'Kiểm tra các trường và media đã upload; tệp lỗi/hết hạn cần bỏ hoặc chọn lại.',
       );
       return false;
     }
@@ -199,7 +201,7 @@ export class ListingEditor implements OnDestroy {
       this.error.set(
         this.blocked() && (!code || (error instanceof HttpErrorResponse && error.status >= 500))
           ? 'Chưa xác định được kết quả. Kiểm tra Bài đăng của tôi hoặc tải lại trước khi thử tiếp để tránh tạo trùng.'
-          : listingError(error),
+          : listingError(error, this.config.config()),
       );
       return false;
     } finally {

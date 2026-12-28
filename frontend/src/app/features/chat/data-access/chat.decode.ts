@@ -117,6 +117,7 @@ export function decodeConversation(value: unknown): ChatConversation {
           ['ACTIVE', 'PENDING_DELETION', 'DELETING', 'DELETED'],
           invalidState,
         ),
+        avatarUrl: nullableText(p['avatarUrl'], invalidResponse),
       };
     }),
     listing: listing(row['listing']),

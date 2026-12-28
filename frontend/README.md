@@ -2,6 +2,12 @@
 
 Angular 21, TypeScript strict, SCSS, standalone components, Signals, Reactive Forms và HttpClient. Kết nối API thật, Socket.IO client cho Chat; giữ UI framework hiện có. Project client-rendered, không bật SSR.
 
+## Settings & Dark Mode
+
+- `PublicConfigService` gọi `GET /api/config/public` lúc app khởi động (fallback 3 ảnh/1 video/5 MiB/10 MiB/30 giây) và cung cấp limits cho editor, MediaDraft, decoder và thông báo lỗi upload.
+- Theme dùng CSS variables trong `src/styles.scss` (`:root` Sky Light, `[data-theme="dark"]` Sky Dark) và `ThemeService` ghi `localStorage['theme']` ngay để script trong `index.html` chống FOUC; khi đăng nhập sẽ đồng bộ `GET/PATCH /api/users/me/settings`.
+- Trang Tài khoản có bộ chọn `Sáng` / `Tối` / `Theo hệ thống`; theme và preferences được lưu theo tài khoản ở backend (`user_settings`).
+
 ## Reminder Module
 
 Card trong shell nhắc phone/email chưa xác minh và tỉnh/thành phố, không nhắc avatar.
@@ -32,7 +38,6 @@ Harden harness để chờ đúng nút thông báo có dữ liệu thay vì ch�
 Chưa chạy Safari/Firefox, bàn phím thiết bị thật hoặc CI của thay đổi chưa commit này.
 
 ## Phân tích và thiết kế
-
 
 Phạm vi là tài khoản nội bộ theo [Auth](../docs/requirements/modules/AUTH_REQUIREMENTS.md), [User](../docs/requirements/modules/USER_REQUIREMENTS.md) và [OpenAPI](../docs/api/openapi.json). Không thay schema/migration hoặc Backend business logic. Backend chỉ bổ sung công cụ Development xem fake OTP đã được phê duyệt riêng và timer hết hạn bộ nhớ fake.
 
@@ -65,6 +70,7 @@ Mọi path dưới đây có prefix `/api`.
 | Profile công khai            | `GET /users/{id}`, `/followers`, `/following`                                                  |
 | Follow/Block                 | `PUT/DELETE /users/{id}/follow`, `/block`, `GET /users/me/blocked`; cursor do server cấp       |
 | Xóa/hủy xóa                  | `POST/DELETE /users/me/deletion`                                                               |
+| Cấu hình upload / theme      | `GET /config/public`, `GET/PATCH /users/me/settings`                                           |
 
 Không gọi Google hoặc giả nút Google hoạt động. PublicProfile chưa có viewer relationship flags hay lookup username; UI cung cấp Follow/Unfollow tường minh, không suy đoán trạng thái hoặc thêm endpoint. Profile được mở từ liên kết ID trong profile/list. Listing CRUD/Follow, Chat và tìm kiếm người dùng chưa có UI.
 
@@ -214,6 +220,7 @@ Nhánh `feat/auth-user-frontend` tạo từ `develop` sau khi PR #14 merge; PR #
 Đã bổ sung các biến Auth/Redis/CORS còn thiếu vào `backend/.env` cục bộ đã Git ignore, sinh khóa riêng ngẫu nhiên và giữ nguyên mọi giá trị cũ không rỗng. Inspector ở cấu hình local vẫn tắt mặc định; muốn dùng thủ công cần bật flag theo hướng dẫn. Các lượt E2E tự opt-in riêng trong môi trường process, không sửa file này.
 
 Tham chiếu framework: [Angular functional interceptors](https://angular.dev/guide/http/interceptors), [route guards](https://angular.dev/guide/routing/route-guards), [provideAppInitializer](https://angular.dev/api/core/provideAppInitializer).
+
 ## Chat Module
 
 - `/chat`: Inbox nhóm Listing → người liên hệ và DIRECT riêng; phân trang, hide có xác nhận, tự khôi phục khi có nội dung mới.
@@ -233,6 +240,7 @@ node --require ./backend/node_modules/tsx/dist/cjs/index.cjs frontend/e2e/listin
 ```
 
 Harness dùng hai Chrome profile, cổng 3000/4200/9230/9231 phải trống. Dữ liệu/media tổng hợp thuộc fixture `looply_test`; Auth login/session/HTTP/Socket.IO/database/local storage thật, SMS/email vẫn fake ở ranh giới provider. Report `frontend/tmp/listing-e2e/chat-report.json`, ảnh `chat-1440.png`/`chat-390.png` là artifact local Git ignore. Kịch bản Chat chuyên sâu thuộc bộ đầy đủ. Chưa nghiệm thu Safari/Firefox/live S3 hoặc p95.
+
 ## Notification Module
 
 Trang `/account/notifications`, chuông/badge và toast dùng cùng Auth/HTTP/Socket.IO hiện có.
@@ -265,6 +273,7 @@ Ngày 20/11/2026: 22 unit/regression tests PASS; Chrome 6 nhóm PASS (realtime/g
 presence/target/read, read-all/delete, proposal accept, card cũ hơn 30 tin, reload/responsive/đổi account).
 Chưa nghiệm thu Safari/Firefox, p95 hoặc nhiều Backend process.
 Contract: [Notification design](../docs/api/NOTIFICATION_DESIGN.md).
+
 ## Chat & Inbox UI redesign — 20/11/2026
 
 Nhánh `feat/chat-ui-redesign` tạo từ HEAD `261db04` có Chat, giữ nguyên toàn bộ thay đổi

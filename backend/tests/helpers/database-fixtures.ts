@@ -22,7 +22,11 @@ export type Table =
   | "notifications"
   | "outbox_events"
   | "processed_events";
-export type ChatTable = Table | "listing_card_snapshots";
+export type ChatTable =
+  | Table
+  | "listing_card_snapshots"
+  | "system_settings"
+  | "user_settings";
 export type LegacyFixtureRows = Record<Table, TestRow>;
 export type FixtureRows = Record<ChatTable, TestRow>;
 
@@ -36,17 +40,20 @@ function identifier(value: string): string {
 export async function insertRow(
   client: Client,
   table: ChatTable,
-  values: TestRow,
+  values: Record<string, SqlValue>,
 ): Promise<TestRow> {
   const columns = Object.keys(values);
   const placeholders = columns.map((_, index) => `$${index + 1}`);
-  const result = await client.query<TestRow>(
+  const result = await client.query<Record<string, SqlValue>>(
     `INSERT INTO ${identifier(table)} (${columns.map(identifier).join(", ")}) VALUES (${placeholders.join(", ")}) RETURNING *`,
     Object.values(values),
   );
   const row = result.rows[0];
   if (!row) throw new Error("Fixture insert returned no row");
-  return row;
+  // Bảng settings dùng khóa chính key/userId; gắn id tổng hợp cho helper updateRow dùng chung.
+  const id = row["id"] ?? row["key"] ?? row["userId"];
+  if (typeof id !== "string") throw new Error("Fixture row has no identifier");
+  return { ...row, id };
 }
 
 /** Đổi một hàng fixture; mỗi câu lệnh lỗi là câu lệnh cuối trước rollback. */
@@ -59,8 +66,9 @@ export async function updateRow(
   const assignments = Object.keys(changes).map(
     (column, index) => `${identifier(column)} = $${index + 2}`,
   );
+  const primaryKey = table === "system_settings" ? "key" : table === "user_settings" ? "userId" : "id";
   const result = await client.query<TestRow>(
-    `UPDATE ${identifier(table)} SET ${assignments.join(", ")} WHERE id = $1 RETURNING *`,
+    `UPDATE ${identifier(table)} SET ${assignments.join(", ")} WHERE ${identifier(primaryKey)} = $1 RETURNING *`,
     [id, ...Object.values(changes)],
   );
   const row = result.rows[0];
@@ -222,7 +230,28 @@ export async function createFixtures(client: Client): Promise<FixtureRows> {
     sourceListingVersion: 1,
     imageStorageKey: `chat-snapshot/${randomUUID()}.webp`,
   });
-  return { ...rows, listing_card_snapshots: snapshot };
+  const now = new Date();
+  const systemSettings = await insertRow(client, "system_settings", {
+    key: `test.${randomUUID()}`,
+    value: "3",
+    valueType: "number",
+    description: "Fixture system setting",
+    updatedAt: now,
+  });
+  const userSettings = await insertRow(client, "user_settings", {
+    userId: rows.users.id,
+    theme: "light",
+    language: "vi",
+    notifyEmail: true,
+    notifyChat: true,
+    updatedAt: now,
+  });
+  return {
+    ...rows,
+    listing_card_snapshots: snapshot,
+    system_settings: systemSettings,
+    user_settings: userSettings,
+  };
 }
 
 /** Tạo sự kiện outbox và biên nhận consumer độc lập. */

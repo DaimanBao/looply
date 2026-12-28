@@ -9,7 +9,10 @@
             : 'Đang theo dõi'
       }}
     </h1>
-    <button class="secondary" (click)="reload()" [disabled]="state.busy()">Tải lại</button>
+    <div class="page-actions">
+      <a class="button secondary" [routerLink]="backLink">Quay lại</a>
+      <button class="secondary" (click)="reload()" [disabled]="state.busy()">Tải lại</button>
+    </div>
   </div>
   <app-feedback [state]="state" />
   @for (user of profiles(); track user.id) {

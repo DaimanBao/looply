@@ -29,9 +29,15 @@ describe("video validation with real FFprobe/FFmpeg", () => {
       extension,
     });
   });
-  it("accepts 180 seconds and rejects 180.1 before rounding", async () => {
-    expect((await inspectListingVideo(fixture("180-seconds.mp4"))).durationSeconds).toBe(180);
-    await expect(inspectListingVideo(fixture("over-duration.mp4"))).rejects.toMatchObject({
+  it("uses configured duration limits and rejects values over the default 30 seconds", async () => {
+    const legacy = { maxVideoSizeMb: 100, maxVideoDurationSec: 180 };
+    expect(
+      (await inspectListingVideo(fixture("180-seconds.mp4"), undefined, legacy)).durationSeconds,
+    ).toBe(180);
+    await expect(
+      inspectListingVideo(fixture("over-duration.mp4"), undefined, legacy),
+    ).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR" });
+    await expect(inspectListingVideo(fixture("180-seconds.mp4"))).rejects.toMatchObject({
       status: 400,
       code: "VALIDATION_ERROR",
     });
@@ -42,7 +48,8 @@ describe("video validation with real FFprobe/FFmpeg", () => {
       durationSeconds: 1,
     });
   });
-  it("accepts exactly 100 MiB with valid padding and rejects one byte over", async () => {
+  it("accepts exactly the configured 100 MiB with valid padding and rejects one byte over", async () => {
+    const limits = { maxVideoSizeMb: 100, maxVideoDurationSec: 30 };
     const path = join(directory, "boundary.mp4");
     await copyFile(fixture("valid.mp4"), path);
     const file = await open(path, "r+");
@@ -56,14 +63,16 @@ describe("video validation with real FFprobe/FFmpeg", () => {
     } finally {
       await file.close();
     }
-    expect((await inspectListingVideo(path)).sizeBytes).toBe(maxVideoBytes);
+    expect((await inspectListingVideo(path, undefined, limits)).sizeBytes).toBe(maxVideoBytes);
     const oversized = await open(path, "r+");
     try {
       await oversized.truncate(maxVideoBytes + 1);
     } finally {
       await oversized.close();
     }
-    await expect(inspectListingVideo(path)).rejects.toMatchObject({ status: 413 });
+    await expect(inspectListingVideo(path, undefined, limits)).rejects.toMatchObject({
+      status: 413,
+    });
   });
   it("rejects forged container, missing streams, truncated metadata and corrupted payload", async () => {
     const original = await readFile(fixture("valid.mp4"));
@@ -120,6 +129,25 @@ describe("video validation with real FFprobe/FFmpeg", () => {
       webmHeader(Buffer.concat([magic, Buffer.from([0x80 + children.length]), children])),
     ).toBe(false);
     expect(webmHeader(Buffer.concat([magic, Buffer.from([0xff]), webm]))).toBe(false);
+  });
+  it("enforces duration limits in metadata and accepts an explicit 180 second limit", () => {
+    const stream = { codec_type: "video", codec_name: "h264", width: 32, height: 24 };
+    expect(() =>
+      videoMetadata({ format: { format_name: "mp4", duration: "30" }, streams: [stream] }, "mp4"),
+    ).not.toThrow();
+    expect(() =>
+      videoMetadata(
+        { format: { format_name: "mp4", duration: "30.1" }, streams: [stream] },
+        "mp4",
+      ),
+    ).toThrow();
+    expect(
+      videoMetadata(
+        { format: { format_name: "mp4", duration: "180" }, streams: [stream] },
+        "mp4",
+        180,
+      ),
+    ).toBe(180);
   });
   it("rejects missing/nonfinite/zero and inconsistent durations, extra streams and excessive pixels", () => {
     const stream = { codec_type: "video", codec_name: "h264", width: 32, height: 24 };

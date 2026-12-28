@@ -54,6 +54,11 @@ export function createChatController(
     await conversations.hide(principal(response), params.conversationId);
     response.sendStatus(204);
   });
+  /** Ẩn toàn bộ hội thoại khỏi Inbox người gọi, giữ lịch sử phía đối phương. */
+  const hideAll = validatedHandler(z.object({ query: emptyQuery }), async (_input, response) => {
+    await conversations.hideAll(principal(response));
+    response.sendStatus(204);
+  });
   /** Tải một trang lịch sử, không tự đánh dấu đã đọc khi GET. */
   const history = validatedHandler(
     z.object({ params: conversationParams, query: chatPage }),
@@ -138,6 +143,7 @@ export function createChatController(
     inbox,
     get,
     hide,
+    hideAll,
     history,
     send,
     read,

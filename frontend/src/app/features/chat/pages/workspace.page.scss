@@ -71,9 +71,10 @@ dialog {
   max-width: min(440px, calc(100% - 32px));
   padding: 28px;
   color: var(--ink);
+  background: var(--surface);
 }
 dialog::backdrop {
-  background: #10251a66;
+  background: var(--overlay);
 }
 .dialog-actions {
   display: flex;

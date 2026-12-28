@@ -72,3 +72,25 @@ export interface ProfilePatch {
   bio?: string | null;
   provinceCode?: string;
 }
+export interface PublicConfig {
+  maxImages: number;
+  maxVideos: number;
+  maxImageSizeMb: number;
+  maxVideoSizeMb: number;
+  maxVideoDurationSec: number;
+}
+export const DEFAULT_PUBLIC_CONFIG: PublicConfig = {
+  maxImages: 3,
+  maxVideos: 1,
+  maxImageSizeMb: 5,
+  maxVideoSizeMb: 10,
+  maxVideoDurationSec: 30,
+};
+export type ThemePreference = 'light' | 'dark' | 'system';
+export interface UserSettings {
+  theme: ThemePreference;
+  language: string;
+  notifyEmail: boolean;
+  notifyChat: boolean;
+}
+export type UserSettingsPatch = Partial<UserSettings>;

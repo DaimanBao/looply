@@ -11,6 +11,7 @@ All endpoints under `/api/conversations` require Bearer auth, ACTIVE User, `Cach
 | POST /conversations | `{type:'LISTING',listingId}` or `{type:'DIRECT',userId}` | 200 Conversation (created/reused) |
 | GET /conversations | `limit=30` (1-50), `after?`, `group?=DIRECT/LISTING`, `listingId?` | `{data, pagination:{nextCursor}}` |
 | GET /conversations/{conversationId} | — | 200 Conversation |
+| DELETE /conversations | — | 204, hides all Conversations from caller's Inbox; peers keep history; new message restores |
 | DELETE /conversations/{conversationId} | — | 204, hides only caller's Inbox |
 | GET /conversations/{conversationId}/messages | `limit=30` (1-50), `after?` | Newest page first, keyset createdAt/id |
 | POST /conversations/{conversationId}/messages | `{requestId,content?,imageMediaId?}` | 200 Message; same-payload replay returns original; different payload → 409 |
@@ -23,7 +24,7 @@ All endpoints under `/api/conversations` require Bearer auth, ACTIVE User, `Cach
 | GET /conversations/{conversationId}/messages/{messageId}/image | — | Private WebP for TEXT image |
 | GET /conversations/{conversationId}/messages/{messageId}/snapshot | — | Private WebP cover snapshot; expired → 404 |
 
-Validation 400; missing/invalid session 401; Block, self-action, wrong proposal role 403; missing resource 404; pending slot/state/lease/requestId conflicts 409; oversized payload 413; invalid image 415; storage failure 503. Text 1-50 Unicode code points after trimming; images may have no text. Price positive integer string ≤15 digits. Proposal kinds `LISTED_PRICE`, `NEGOTIATED_PRICE`, `EXCHANGE_CONTACT`; server snapshots price/type/unit/title/cover.
+Validation 400; missing/invalid session 401; Block, self-action, wrong proposal role 403; missing resource 404; pending slot/state/lease/requestId conflicts 409; oversized payload 413; invalid image 415; storage failure 503. Text 1-50 Unicode code points after trimming; images may have no text. Price positive integer string ≤15 digits. Proposal kinds `LISTED_PRICE`, `NEGOTIATED_PRICE`, `EXCHANGE_CONTACT`; server snapshots price/type/unit/title/cover. Conversation participants expose `userId,displayName,status,avatarUrl`; deleted accounts and missing avatars return `avatarUrl:null`.
 
 ## Realtime contract
 

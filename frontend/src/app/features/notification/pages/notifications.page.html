@@ -8,8 +8,25 @@
     >
       Đánh dấu tất cả đã đọc
     </button>
+    <button
+      class="danger-outline"
+      (click)="deleting.set(null); deletingAll.set(true)"
+      [disabled]="!state.items().length || state.loading() || state.busy()"
+    >
+      Xóa tất cả
+    </button>
   </div>
   <p>{{ state.count() }} thông báo chưa đọc</p>
+  @if (deletingAll()) {
+    <div class="notice warning" role="alert">
+      <p>
+        Xóa tất cả thông báo khỏi danh sách của bạn? Tin nhắn, bài đăng và giao dịch không bị ảnh
+        hưởng.
+      </p>
+      <button (click)="confirmDeleteAll()" [disabled]="state.busy()">Xác nhận xóa tất cả</button>
+      <button (click)="deletingAll.set(false)" [disabled]="state.busy()">Hủy</button>
+    </div>
+  }
   @if (state.error()) {
     <p role="alert" class="notice warning">{{ state.error() }}</p>
   }
@@ -47,7 +64,9 @@
           @if (!item.isRead) {
             <button (click)="state.read(item)" [disabled]="state.busy()">Đánh dấu đã đọc</button>
           }
-          <button (click)="deleting.set(item)" [disabled]="state.busy()">Xóa</button>
+          <button (click)="deleting.set(item); deletingAll.set(false)" [disabled]="state.busy()">
+            Xóa
+          </button>
         </div>
       </li>
     }

@@ -45,9 +45,15 @@ export class ChatWorkspace {
     afterRenderEffect(() => {
       const dialog = this.dialog()?.nativeElement;
       if (!dialog) return;
-      if (this.state.confirm() && !dialog.open) dialog.showModal();
-      else if (!this.state.confirm() && dialog.open) dialog.close();
+      const open = !!this.state.confirm() || this.state.confirmAll();
+      if (open && !dialog.open) dialog.showModal();
+      else if (!open && dialog.open) dialog.close();
     });
+  }
+
+  cancelHide(): void {
+    this.state.confirm.set(null);
+    this.state.confirmAll.set(false);
   }
 
   /** Rời màn hình hội thoại vừa ẩn, giữ lịch sử phía đối tác. */
@@ -55,5 +61,10 @@ export class ChatWorkspace {
     const id = this.state.confirm();
     if (id && (await this.state.hide(id)) && this.selectedId() === id)
       await this.router.navigateByUrl('/chat');
+  }
+
+  /** Ẩn toàn bộ Inbox và rời hội thoại đang mở nếu còn. */
+  async hideAll(): Promise<void> {
+    if ((await this.state.hideAll()) && this.selectedId()) await this.router.navigateByUrl('/chat');
   }
 }

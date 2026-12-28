@@ -27,6 +27,7 @@ export class RelationshipsPage {
   readonly profiles = signal<PublicProfile[]>([]);
   readonly cursor = signal<string | null>(null);
   readonly selected = signal<PublicProfile | null>(null);
+  readonly backLink = '/account';
 
   /** Phản hồi tham số route tái sử dụng và bỏ mọi response danh sách hồ sơ cũ. */
   constructor() {

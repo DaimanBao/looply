@@ -3,16 +3,27 @@
     <span class="eyebrow">KẾT NỐI TRÊN LOOPLY</span>
     <h1>Tin nhắn<span class="heading-dot">.</span></h1>
   </div>
-  <button
-    class="refresh"
-    type="button"
-    aria-label="Làm mới hộp thư"
-    title="Làm mới hộp thư"
-    (click)="state.load()"
-    [disabled]="state.loading()"
-  >
-    ↻
-  </button>
+  <div class="inbox-actions">
+    <button
+      class="hide-all"
+      type="button"
+      (click)="state.confirmAll.set(true)"
+      [disabled]="state.loading() || state.busy()"
+      title="Ẩn tất cả hội thoại khỏi Inbox của bạn"
+    >
+      Ẩn tất cả
+    </button>
+    <button
+      class="refresh"
+      type="button"
+      aria-label="Làm mới hộp thư"
+      title="Làm mới hộp thư"
+      (click)="state.load()"
+      [disabled]="state.loading()"
+    >
+      ↻
+    </button>
+  </div>
 </header>
 <label class="search-box"
   ><span aria-hidden="true">⌕</span
@@ -74,9 +85,13 @@
           [routerLink]="['/chat', row.id]"
           [attr.aria-current]="selectedId() === row.id ? 'page' : null"
         >
-          <span class="peer-avatar" aria-hidden="true">{{
-            initials(state.peer(row)?.displayName || '')
-          }}</span>
+          @if (peerProfiles().get(row.id); as peer) {
+            <app-avatar class="peer-avatar" [profile]="peer" />
+          } @else {
+            <span class="peer-avatar" aria-hidden="true">{{
+              initials(state.peer(row)?.displayName || '')
+            }}</span>
+          }
           <span class="row-content">
             <span class="row-heading"
               ><strong>{{ state.peer(row)?.displayName || 'Người dùng' }}</strong>

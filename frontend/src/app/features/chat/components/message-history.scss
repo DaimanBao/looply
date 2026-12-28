@@ -11,7 +11,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 12px 28px 24px;
-  background: #f8faf7;
+  background: var(--surface-soft);
 }
 .history-content {
   min-height: 100%;
@@ -34,13 +34,13 @@
 .bubble {
   padding: 11px 16px;
   border-radius: 18px 18px 18px 5px;
-  background: #fff;
-  border: 1px solid #e7ece5;
+  background: var(--surface);
+  border: 1px solid var(--line);
   font-size: 0.95rem;
   line-height: 1.55;
 }
 .mine .bubble {
-  color: #fff;
+  color: var(--on-primary);
   background: var(--green);
   border-color: var(--green);
   border-radius: 18px 18px 5px 18px;
@@ -72,12 +72,12 @@
 .date-separator span {
   border-radius: 20px;
   padding: 5px 13px;
-  background: #edf1ea;
+  background: var(--date-bg);
 }
 .older-button {
   align-self: center;
   margin: 4px 0 8px;
-  background: #edf3eb;
+  background: var(--pill-bg);
   color: var(--green);
   font-size: 0.73rem;
   padding: 8px 16px;
@@ -87,10 +87,10 @@
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
-  box-shadow: 0 3px 20px #20362d22;
+  box-shadow: 0 3px 20px var(--shadow-card);
   border: 1px solid var(--line);
   border-radius: 30px;
-  background: #fff;
+  background: var(--surface);
   color: var(--green);
   font-size: 0.8rem;
   white-space: nowrap;
@@ -104,13 +104,13 @@
 }
 .empty-conversation > span {
   font-size: 2.5rem;
-  color: #89aa94;
+  color: var(--empty-icon);
 }
 .empty-conversation p:last-child {
   font-size: 0.78rem;
 }
 .notification-target .bubble {
-  outline: 3px solid #b77b21;
+  outline: 3px solid var(--highlight-outline);
   outline-offset: 3px;
 }
 @media (max-width: 720px) {

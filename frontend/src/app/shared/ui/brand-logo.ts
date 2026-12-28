@@ -5,30 +5,9 @@ import { Component, input } from '@angular/core';
   selector: 'app-brand-logo',
   template: `
     <span class="brand-wrap" [class.dark]="variant() === 'dark'">
-      <svg
-        class="brand-svg"
-        viewBox="0 0 40 28"
-        fill="none"
-        aria-hidden="true"
-      >
-        <rect
-          x="2"
-          y="4"
-          width="22"
-          height="20"
-          rx="10"
-          [attr.stroke]="variant() === 'dark' ? '#38BDF8' : '#0284C7'"
-          stroke-width="3.8"
-        />
-        <rect
-          x="16"
-          y="4"
-          width="22"
-          height="20"
-          rx="10"
-          [attr.stroke]="variant() === 'dark' ? '#BAE6FD' : '#38BDF8'"
-          stroke-width="3.8"
-        />
+      <svg class="brand-svg" viewBox="0 0 40 28" fill="none" aria-hidden="true">
+        <rect class="loop-one" x="2" y="4" width="22" height="20" rx="10" stroke-width="3.8" />
+        <rect class="loop-two" x="16" y="4" width="22" height="20" rx="10" stroke-width="3.8" />
       </svg>
       @if (!iconOnly()) {
         <span class="brand-wordmark">looply<span class="brand-dot">.</span></span>
@@ -45,6 +24,12 @@ import { Component, input } from '@angular/core';
     }
     .brand-wrap.dark {
       color: #ffffff;
+    }
+    .loop-one {
+      stroke: var(--sky);
+    }
+    .loop-two {
+      stroke: var(--sky-light);
     }
     .brand-svg {
       width: 34px;

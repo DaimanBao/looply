@@ -16,7 +16,7 @@ Notification stores, displays, manages personal notifications for signed-in user
 | NOTI-007 | Navigation | Clicking opens Conversation, transaction card, or related Listing/Conversation per access rights; mark notification read; handle unavailable targets appropriately. |
 | NOTI-008 | Mark as read | Mark individual notification for current account; don't change source business data. |
 | NOTI-009 | Mark all as read | Mark all unread notifications for current account. |
-| NOTI-010 | Delete notification | Remove notification from personal list; don't delete message, Listing, proposal, or source event. |
+| NOTI-010 | Delete notification | Remove an individual notification or all own notifications from personal list; don't delete message, Listing, proposal, or source event. |
 
 ## 3. Business Rules
 

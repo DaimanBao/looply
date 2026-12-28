@@ -14,6 +14,7 @@ export class NotificationsPage {
   readonly state = inject(NotificationState);
   readonly labels = notificationLabels;
   readonly deleting = signal<NotificationItem | null>(null);
+  readonly deletingAll = signal(false);
 
   /** Chỉ xóa khi người dùng xác nhận trong trang, không dùng dialog chặn trình duyệt. */
   async confirmDelete(): Promise<void> {
@@ -21,5 +22,12 @@ export class NotificationsPage {
     if (!item) return;
     await this.state.remove(item);
     this.deleting.set(null);
+  }
+
+  /** Xác nhận xóa mềm toàn bộ thông báo của tài khoản hiện tại. */
+  async confirmDeleteAll(): Promise<void> {
+    if (!this.deletingAll()) return;
+    await this.state.removeAll();
+    this.deletingAll.set(false);
   }
 }

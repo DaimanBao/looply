@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseTransaction } from "../../shared/database/prisma";
 import { AppError } from "../../shared/errors/app-error";
+import { defaultListingLimits, type ListingLimits, type ListingLimitsSource } from "../settings";
 import type { ObjectStore } from "./object-store";
 import type { ListingMediaRepository } from "./listing-media.repository";
 import { listingMediaObjectKeys, videoObjectKeys } from "./media-object-keys";
@@ -11,6 +12,7 @@ export class ListingMediaService {
   constructor(
     private readonly repository: ListingMediaRepository,
     private readonly storage: ObjectStore,
+    private readonly settings?: ListingLimitsSource,
   ) {}
 
   /** Đặt trước media có hạn từ đầu ra processor/inspector tin cậy, không từ metadata client. */
@@ -19,14 +21,15 @@ export class ListingMediaService {
     sizeBytes: number,
     video?: ValidatedVideo,
   ): Promise<{ id: string; expiresAt: Date }> {
+    const limits = await this.limits();
     if (
       !Number.isSafeInteger(sizeBytes) ||
       sizeBytes <= 0 ||
-      sizeBytes > (video ? 100 : 10) * 1024 * 1024 ||
+      sizeBytes > (video ? limits.maxVideoSizeMb : limits.maxImageSizeMb) * 1024 * 1024 ||
       (video &&
         (!Number.isInteger(video.durationSeconds) ||
           video.durationSeconds < 1 ||
-          video.durationSeconds > 180))
+          video.durationSeconds > limits.maxVideoDurationSec))
     )
       throw new Error("Invalid processed media size/duration");
     return this.repository.transaction(async (tx) => {
@@ -191,12 +194,12 @@ export class ListingMediaService {
     },
     tx: DatabaseTransaction,
   ): Promise<void> {
+    const limits = await this.limits();
     const images = input.assets.filter((asset) => asset.position !== null);
     if (
       !input.assets.length ||
-      input.assets.length > 6 ||
-      images.length > 5 ||
-      input.assets.length - images.length > 1 ||
+      images.length > limits.maxImages ||
+      input.assets.length - images.length > limits.maxVideos ||
       new Set(input.assets.map((asset) => asset.id)).size !== input.assets.length ||
       new Set(images.map((asset) => asset.position)).size !== images.length ||
       images.some((asset) => !Number.isSafeInteger(asset.position) || asset.position! < 0)
@@ -274,6 +277,16 @@ export class ListingMediaService {
     )
       throw new AppError(409, "MEDIA_ALREADY_ATTACHED", "Media is already attached.");
     await this.repository.cancel(id, userId, tx);
+  }
+
+  /** Đọc giới hạn đã cache; fallback an toàn khi chưa có cấu hình động. */
+  private async limits(): Promise<ListingLimits> {
+    if (!this.settings) return { ...defaultListingLimits };
+    try {
+      return await this.settings.listingLimits();
+    } catch {
+      return { ...defaultListingLimits };
+    }
   }
 
   /** Chặn mọi ghi nội bộ khi tài khoản bị xóa, kể cả khi không qua middleware HTTP. */

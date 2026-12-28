@@ -1,4 +1,4 @@
-// Looply DA1 — thiết kế logic 18 model cho Prisma ORM 7.10.1; schema thực thi: backend/prisma/schema.prisma.
+// Looply DA1 — thiết kế logic 20 model cho Prisma ORM 7.10.1; schema thực thi: backend/prisma/schema.prisma.
 // Đường dẫn generator ở đây chỉ minh họa; CHECK constraint và partial index tùy chỉnh nằm trong backend/prisma/migrations.
 generator client {
   provider = "prisma-client"
@@ -135,6 +135,7 @@ model User {
   sentMessages Message[]
   proposals TransactionProposal[]
   notifications Notification[]
+  settings UserSetting?
   @@index([provinceId])
   @@map("users")
 }
@@ -469,4 +470,30 @@ model ListingCardSnapshot {
 
   @@index([conversationId])
   @@map("listing_card_snapshots")
+}
+
+enum SettingValueType {
+  number
+  boolean
+  string
+}
+
+model SystemSetting {
+  key         String           @id @db.VarChar(100)
+  value       String           @db.VarChar(255)
+  valueType   SettingValueType
+  description String           @db.VarChar(300)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+  @@map("system_settings")
+}
+
+model UserSetting {
+  userId      String   @id @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme       String   @default("light") @db.VarChar(16)
+  language    String   @default("vi") @db.VarChar(10)
+  notifyEmail Boolean  @default(true)
+  notifyChat  Boolean  @default(true)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  @@map("user_settings")
 }

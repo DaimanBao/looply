@@ -50,3 +50,19 @@ video {
   object-fit: contain;
   background: var(--surface);
 }
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  max-width: min(440px, calc(100% - 32px));
+  padding: 28px;
+  color: var(--ink);
+  background: var(--surface);
+}
+dialog::backdrop {
+  background: var(--overlay);
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}

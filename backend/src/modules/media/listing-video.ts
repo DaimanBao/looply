@@ -1,8 +1,11 @@
 import { open, stat } from "node:fs/promises";
 import { z } from "zod";
 import { AppError } from "../../shared/errors/app-error";
-import { maxVideoBytes, videoConfig } from "./video-config";
+import { defaultListingLimits, type ListingLimits } from "../settings";
+import { videoConfig } from "./video-config";
 import { runVideoProcess } from "./video-process";
+
+type VideoLimits = Pick<ListingLimits, "maxVideoSizeMb" | "maxVideoDurationSec">;
 
 export type ValidatedVideo = {
   path: string;
@@ -12,7 +15,10 @@ export type ValidatedVideo = {
   extension: "mp4" | "webm";
 };
 const probeSchema = z.object({
-  format: z.object({ format_name: z.string(), duration: z.string().optional() }),
+  format: z.object({
+    format_name: z.string(),
+    duration: z.string().optional(),
+  }),
   streams: z
     .array(
       z.object({
@@ -100,7 +106,11 @@ export function videoSignature(bytes: Buffer): "mp4" | "webm" | null {
   return null;
 }
 /** Từ chối metadata sai trước giải mã và lấy thời lượng từ nội dung đã kiểm tra, không từ client. */
-export function videoMetadata(value: unknown, extension: "mp4" | "webm"): number {
+export function videoMetadata(
+  value: unknown,
+  extension: "mp4" | "webm",
+  maxDurationSec = defaultListingLimits.maxVideoDurationSec,
+): number {
   const result = probeSchema.safeParse(value);
   if (!result.success) throw new AppError(415, "UNSUPPORTED_MEDIA", "Video metadata is invalid.");
   const { streams, format } = result.data;
@@ -132,8 +142,8 @@ export function videoMetadata(value: unknown, extension: "mp4" | "webm"): number
     durations.some((duration) => !Number.isFinite(duration) || duration <= 0)
   )
     throw new AppError(415, "UNSUPPORTED_MEDIA", "Video duration cannot be verified.");
-  if (Math.max(...durations) > 180)
-    throw new AppError(400, "VALIDATION_ERROR", "Choose a video up to 180 seconds.");
+  if (Math.max(...durations) > maxDurationSec)
+    throw new AppError(400, "VALIDATION_ERROR", `Choose a video up to ${maxDurationSec} seconds.`);
   if (
     !format.duration ||
     durations.some((duration) => Math.abs(duration - Number(format.duration)) > 1)
@@ -145,10 +155,15 @@ export function videoMetadata(value: unknown, extension: "mp4" | "webm"): number
 export async function inspectListingVideo(
   path: string,
   signal?: AbortSignal,
+  limits: VideoLimits = defaultListingLimits,
 ): Promise<ValidatedVideo> {
   const sizeBytes = (await stat(path)).size;
-  if (!sizeBytes || sizeBytes > maxVideoBytes)
-    throw new AppError(413, "PAYLOAD_TOO_LARGE", "Choose a video up to 100 MiB.");
+  if (!sizeBytes || sizeBytes > limits.maxVideoSizeMb * 1024 * 1024)
+    throw new AppError(
+      413,
+      "PAYLOAD_TOO_LARGE",
+      `Choose a video up to ${limits.maxVideoSizeMb} MiB.`,
+    );
   const handle = await open(path, "r");
   const header = Buffer.alloc(4096);
   let count: number;
@@ -205,7 +220,7 @@ export async function inspectListingVideo(
   } catch {
     throw new AppError(415, "UNSUPPORTED_MEDIA", "Video metadata is invalid.");
   }
-  const durationSeconds = videoMetadata(parsed, extension);
+  const durationSeconds = videoMetadata(parsed, extension, limits.maxVideoDurationSec);
   const progress = await runVideoProcess(
     config.MEDIA_FFMPEG_PATH,
     [
@@ -246,8 +261,12 @@ export async function inspectListingVideo(
     Math.abs(actual - durationSeconds) > 1
   )
     throw new AppError(415, "UNSUPPORTED_MEDIA", "Video content does not match its metadata.");
-  if (actual > 180)
-    throw new AppError(400, "VALIDATION_ERROR", "Choose a video up to 180 seconds.");
+  if (actual > limits.maxVideoDurationSec)
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      `Choose a video up to ${limits.maxVideoDurationSec} seconds.`,
+    );
   return {
     path,
     sizeBytes,

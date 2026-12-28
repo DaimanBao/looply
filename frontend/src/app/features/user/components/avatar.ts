@@ -2,13 +2,15 @@ import { Component, OnDestroy, effect, inject, input, signal, untracked } from '
 import type { PublicProfile } from '../../../core/http/api.models';
 import { UserApi } from '../data-access/user.api';
 
+export type AvatarProfile = Pick<PublicProfile, 'id' | 'displayName' | 'avatarUrl'>;
+
 @Component({
   selector: 'app-avatar',
   templateUrl: './avatar.html',
 })
 export class Avatar implements OnDestroy {
   private readonly api = inject(UserApi);
-  readonly profile = input.required<PublicProfile>();
+  readonly profile = input.required<AvatarProfile>();
   readonly image = signal('');
   private revision = 0;
 

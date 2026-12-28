@@ -393,14 +393,14 @@ describe("Listing videos with real PostgreSQL, local files and FFmpeg", () => {
     await video();
     expect(await readdir(join(directory, "staging"))).toEqual(["upload-Def456"]);
   });
-  it("supports five real images plus one video and rejects a second video in the image slot", async () => {
+  it("supports configured images plus one video and rejects a second video in the image slot", async () => {
     const imageBytes = await sharp({
       create: { width: 8, height: 8, channels: 3, background: "red" },
     })
       .png()
       .toBuffer();
     const images = [imageId];
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < 2; i++)
       images.push(z.uuid().parse((await upload(imageBytes).expect(201)).body.id));
     const id = await video();
     const result = await request(fixture.app)
@@ -413,7 +413,7 @@ describe("Listing videos with real PostgreSQL, local files and FFmpeg", () => {
       await fixture.db.mediaAsset.count({
         where: { listingId: result.body.id, status: "ATTACHED" },
       }),
-    ).toBe(6);
+    ).toBe(4);
     const second = await video();
     await request(fixture.app)
       .patch(`/api/listings/${result.body.id}`)

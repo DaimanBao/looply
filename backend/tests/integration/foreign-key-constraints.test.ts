@@ -70,7 +70,7 @@ describe("Database foreign keys", () => {
          JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = c.conkey[1]
          WHERE c.contype = 'f' AND n.nspname = 'public'`,
       );
-      expect(result.rows).toHaveLength(foreignKeys.length);
+      expect(result.rows).toHaveLength(foreignKeys.length + 1);
       for (const [table, column, parent] of foreignKeys) {
         expect(result.rows).toContainEqual({
           table_name: table,
@@ -80,6 +80,14 @@ describe("Database foreign keys", () => {
           update_action: "c",
         });
       }
+      // Preferences cá nhân bị xóa cùng tài khoản, khác các FK bảo toàn lịch sử.
+      expect(result.rows).toContainEqual({
+        table_name: "user_settings",
+        column_name: "userId",
+        referenced_table: "users",
+        delete_action: "c",
+        update_action: "c",
+      });
     });
   });
 

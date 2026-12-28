@@ -38,14 +38,14 @@ describe('Media upload HTTP boundary', () => {
       status: 'TEMP',
       type: 'VIDEO',
       mimeType: 'video/mp4',
-      durationSeconds: 180,
+      durationSeconds: 30,
       sizeBytes: '100',
       expiresAt: new Date().toISOString(),
     };
     expect(decodeUpload(value).type).toBe('VIDEO');
     for (const patch of [
       { status: 'ATTACHED' },
-      { durationSeconds: 181 },
+      { durationSeconds: 31 },
       { expiresAt: 'invalid' },
       { id: 'other' },
       { sizeBytes: 100 },

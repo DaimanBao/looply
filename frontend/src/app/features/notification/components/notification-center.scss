@@ -8,7 +8,9 @@
   border-radius: 10px;
   color: var(--ink, #0f172a);
   text-decoration: none;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .bell-link:hover {
@@ -30,12 +32,12 @@
   padding: 0 5px;
   border-radius: 999px;
   background: var(--sky, #0284c7);
-  color: #ffffff;
+  color: var(--on-primary);
   font-size: 0.68rem;
   font-weight: 700;
   line-height: 17px;
   text-align: center;
-  border: 2px solid #ffffff;
+  border: 2px solid var(--surface);
 }
 
 .notification-toast {
@@ -43,11 +45,11 @@
   right: 24px;
   bottom: 76px;
   z-index: 50;
-  background: #ffffff;
+  background: var(--surface-elevated);
   border: 1px solid var(--line, #e2e8f0);
   border-radius: 12px;
   padding: 14px 16px;
-  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.1);
+  box-shadow: 0 10px 25px var(--shadow-card);
   display: flex;
   align-items: center;
   gap: 12px;
