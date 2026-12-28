@@ -272,7 +272,7 @@ async function main() {
     `document.querySelectorAll('app-listing-card').length === 1`,
     'Nearby selected province',
   );
-  await page.fill('select[formcontrolname=type]', 'RENT');
+  await page.click('Cho thuê');
   await page.wait(`!!document.querySelector('select[formcontrolname=rentalUnit]')`, 'rental unit');
   assert.equal(
     await page.evaluate(`!!document.querySelector('input[formcontrolname=minPrice]')`),
