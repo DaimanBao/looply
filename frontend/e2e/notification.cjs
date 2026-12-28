@@ -20,6 +20,7 @@ module.exports = async function notification({
     port: 9231,
     userDataDir: path.join(directory, 'chrome-notification-owner'),
   });
+  const unread = `(document.querySelector('app-notification-center .badge')?.textContent.trim() ?? '0')`;
 
   /** Đăng nhập qua form thật, không đưa credential vào log/artifacts. */
   async function login(target, user, returnUrl) {
@@ -75,12 +76,12 @@ module.exports = async function notification({
     const conversationId = await page.evaluate('location.pathname.split("/").at(-1)');
     await login(recipient, owner, '/account/notifications');
     await recipient.wait(
-      `!!document.querySelector('app-notification-center .badge')`,
+      `!!document.querySelector('app-notification-center .bell-link')`,
       'notification center',
     );
     await send('Nội dung tin riêng tư đầu tiên');
     await recipient.wait(
-      `document.querySelector('app-notification-center .badge')?.textContent.trim() === '1' && !!document.querySelector('.notification-toast') && document.querySelectorAll('.notifications li').length === 1`,
+      `${unread} === '1' && !!document.querySelector('.notification-toast') && document.querySelectorAll('.notifications li').length === 1`,
       'persisted realtime toast and badge',
     );
     assert.equal(
@@ -90,18 +91,13 @@ module.exports = async function notification({
       false,
     );
     await recipient.evaluate(`document.querySelector('.notification-toast button').click()`);
-    assert.equal(
-      await recipient.evaluate(
-        `document.querySelector('app-notification-center .badge').textContent.trim()`,
-      ),
-      '1',
-    );
+    assert.equal(await recipient.evaluate(unread), '1');
     const previousUpdate = await recipient.evaluate(
       `document.querySelector('.notifications time').getAttribute('datetime')`,
     );
     await send('Nội dung tin riêng tư thứ hai');
     await recipient.wait(
-      `document.querySelectorAll('.notifications li').length === 1 && document.querySelector('app-notification-center .badge')?.textContent.trim() === '1' && document.querySelector('.notifications time')?.getAttribute('datetime') !== ${JSON.stringify(previousUpdate)}`,
+      `document.querySelectorAll('.notifications li').length === 1 && ${unread} === '1' && document.querySelector('.notifications time')?.getAttribute('datetime') !== ${JSON.stringify(previousUpdate)}`,
       'grouped message notification',
     );
     passed('Real login, grouped MESSAGE, recipient-only realtime badge and toast without preview');
@@ -117,12 +113,7 @@ module.exports = async function notification({
       `document.querySelector('.messages')?.textContent.includes('Tin khi người nhận đang xem')`,
       'message while viewing',
     );
-    assert.equal(
-      await recipient.evaluate(
-        `document.querySelector('app-notification-center .badge').textContent.trim()`,
-      ),
-      '0',
-    );
+    assert.equal(await recipient.evaluate(unread), '0');
     passed(
       'Notification opens the exact message, read badge updates and visible Conversation suppresses MESSAGE',
     );
@@ -140,15 +131,9 @@ module.exports = async function notification({
       `!!document.querySelector('#notifications-title')`,
     );
     await send('Tin sau khi rời Conversation');
-    await recipient.wait(
-      `document.querySelector('app-notification-center .badge')?.textContent.trim() === '1'`,
-      'notification after leave',
-    );
+    await recipient.wait(`${unread} === '1'`, 'notification after leave');
     await recipient.click('Đánh dấu tất cả đã đọc');
-    await recipient.wait(
-      `document.querySelector('app-notification-center .badge')?.textContent.trim() === '0'`,
-      'read all',
-    );
+    await recipient.wait(`${unread} === '0'`, 'read all');
     await send('Tin để xóa thông báo');
     await recipient.wait(
       `document.querySelector('.notifications .unread')`,
@@ -158,10 +143,7 @@ module.exports = async function notification({
       `document.querySelector('.notifications .unread .actions button:last-child').click()`,
     );
     await recipient.click('Xác nhận xóa');
-    await recipient.wait(
-      `document.querySelector('app-notification-center .badge')?.textContent.trim() === '0'`,
-      'soft delete',
-    );
+    await recipient.wait(`${unread} === '0'`, 'soft delete');
     assert.equal(await fixture.db.message.count({ where: { conversationId } }), 5);
     passed(
       'Leave restores notifications; read-all and confirmed soft delete preserve Chat history',
@@ -191,10 +173,7 @@ module.exports = async function notification({
       'accepted proposal',
     );
     await drain();
-    await page.wait(
-      `document.querySelector('app-notification-center .badge')?.textContent.trim() === '1'`,
-      'proposal result notification',
-    );
+    await page.wait(`${unread} === '1'`, 'proposal result notification');
     passed(
       'Proposal creation and acceptance create TRANSACTION notifications with exact card navigation',
     );
@@ -251,12 +230,7 @@ module.exports = async function notification({
       `document.body.textContent.includes('Bạn chưa có thông báo nào.')`,
       'new account empty state',
     );
-    assert.equal(
-      await recipient.evaluate(
-        `document.querySelector('app-notification-center .badge').textContent.trim()`,
-      ),
-      '0',
-    );
+    assert.equal(await recipient.evaluate(unread), '0');
     passed(
       'Notification reload, responsive 1440/390 layout and account switch isolate private state',
     );
