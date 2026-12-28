@@ -256,13 +256,13 @@ async function main() {
     await captureScreenshot(page, path.join(artifacts, `feed-${width}.png`));
   }
   passed('Discovery responsive layout at 1440 and 390 pixels');
-  await page.fill('input[type=search]', `${marker} den hoc 0`);
+  await page.fill('input[formcontrolname=q]', `${marker} den hoc 0`);
   await page.wait(
     `document.querySelectorAll('app-listing-card').length === 1 && !!document.querySelector('.suggestions a')`,
     'accent folded title and suggestions',
   );
   passed('Vietnamese accent-free Backend search and suggestions');
-  await page.click('Nearby · Gần bạn');
+  await page.click('Gần bạn');
   await page.wait(
     `!!document.querySelector('select[formcontrolname=provinceCode]')`,
     'Nearby selection',
