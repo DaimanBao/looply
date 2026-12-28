@@ -202,6 +202,11 @@ export class NotificationState {
     return this.mutate(() => this.api.remove(item.id));
   }
 
+  /** Xóa toàn bộ thông báo của tài khoản hiện tại, không ảnh hưởng dữ liệu nguồn. */
+  removeAll(): Promise<void> {
+    return this.mutate(() => this.api.removeAll());
+  }
+
   /** Resolve đích rồi đọc đúng boundary; lỗi đích hiển thị tại trang hiện tại. */
   open(item: NotificationItem): Promise<void> {
     return this.mutate(async (identity) => {

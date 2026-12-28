@@ -13,18 +13,18 @@
   list-style: none;
 }
 li {
-  border: 1px solid var(--border, #dce5de);
+  border: 1px solid var(--line);
   border-radius: 1rem;
   padding: 1.25rem;
   margin: 1rem 0;
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  background: white;
+  background: var(--surface);
 }
 li.unread {
-  border-left: 5px solid #22664a;
-  background: #f0f7f1;
+  border-left: 5px solid var(--sky);
+  background: var(--sky-tint);
 }
 .notification-link {
   padding: 0;

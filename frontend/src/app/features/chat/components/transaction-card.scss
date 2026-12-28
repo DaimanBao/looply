@@ -9,8 +9,8 @@
   width: 280px;
   max-width: 100%;
   padding: 16px;
-  border: 1px solid #d7e5d9;
-  background: #fff;
+  border: 1px solid var(--line);
+  background: var(--surface);
   border-radius: 16px;
 }
 .card-heading {
@@ -48,15 +48,15 @@ app-chat-image {
 }
 .proposal-status {
   font-size: 0.74rem;
-  color: #755119;
-  background: #fcf6e9;
+  color: var(--warning-text);
+  background: var(--warning-bg);
   padding: 5px 10px;
   border-radius: 7px;
   align-self: flex-start;
 }
 .proposal-status.accepted {
   color: var(--green-dark);
-  background: #eaf3eb;
+  background: var(--success-bg);
 }
 .card-actions {
   display: flex;

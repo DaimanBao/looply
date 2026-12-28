@@ -1,17 +1,22 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
+import { PublicConfigService } from '../../../core/config/public-config.service';
+import { DEFAULT_PUBLIC_CONFIG } from '../../../core/http/api.models';
 import { MediaDraft, mediaFileError } from './media-draft';
 import { MediaUploadApi, type MediaUpload } from '../data-access/media-upload.api';
 
 describe('Media editor lifecycle', () => {
   let draft: MediaDraft;
   let uploads: Subject<MediaUpload>[];
+  let limits: ReturnType<typeof signal<typeof DEFAULT_PUBLIC_CONFIG>>;
   const cancel = vi.fn(() => of(undefined));
 
   beforeEach(() => {
     uploads = [];
     cancel.mockClear();
+    limits = signal({ ...DEFAULT_PUBLIC_CONFIG });
     vi.stubGlobal(
       'URL',
       class extends URL {
@@ -22,6 +27,10 @@ describe('Media editor lifecycle', () => {
     TestBed.configureTestingModule({
       providers: [
         MediaDraft,
+        {
+          provide: PublicConfigService,
+          useValue: { config: limits },
+        },
         {
           provide: MediaUploadApi,
           useValue: {
@@ -47,19 +56,28 @@ describe('Media editor lifecycle', () => {
     return { id, type, expiresAt: new Date(Date.now() + 60000).toISOString() };
   }
 
-  it('rejects invalid files and enforces 5 images plus 1 video', () => {
+  it('rejects invalid files and enforces configured image/video limits', () => {
     expect(mediaFileError(new File(['x'], 'x.gif', { type: 'image/gif' }))).not.toBe('');
     expect(mediaFileError(new File([], 'x.png', { type: 'image/png' }))).not.toBe('');
     const oversized = new File(['x'], 'x.png', { type: 'image/png' });
-    Object.defineProperty(oversized, 'size', { value: 10 * 1024 * 1024 + 1 });
+    Object.defineProperty(oversized, 'size', { value: 5 * 1024 * 1024 + 1 });
     expect(mediaFileError(oversized)).not.toBe('');
-    draft.add(Array.from({ length: 6 }, () => new File(['x'], 'x.png', { type: 'image/png' })));
+    limits.set({
+      ...DEFAULT_PUBLIC_CONFIG,
+      maxImages: 2,
+      maxImageSizeMb: 2,
+      maxVideoDurationSec: 10,
+    });
+    const bigImage = new File(['x'], 'big.png', { type: 'image/png' });
+    Object.defineProperty(bigImage, 'size', { value: 2 * 1024 * 1024 + 1 });
+    expect(mediaFileError(bigImage, limits())).not.toBe('');
+    draft.add(Array.from({ length: 3 }, () => new File(['x'], 'x.png', { type: 'image/png' })));
     draft.add([
       new File(['x'], 'x.mp4', { type: 'video/mp4' }),
       new File(['x'], 'y.webm', { type: 'video/webm' }),
     ]);
-    expect(draft.assets()).toHaveLength(6);
-    expect(uploads).toHaveLength(6);
+    expect(draft.assets()).toHaveLength(3);
+    expect(uploads).toHaveLength(3);
     expect(draft.manifest()).toBeNull();
   });
 
@@ -118,7 +136,7 @@ describe('Media editor lifecycle', () => {
   it('rejects overlong video metadata and prevents retrying the same invalid file', () => {
     draft.add([new File(['x'], 'x.mp4', { type: 'video/mp4' })]);
     const key = draft.assets()[0].key;
-    draft.validateDuration(key, 180.1);
+    draft.validateDuration(key, 30.1);
     uploads[0].next(uploaded('late', 'VIDEO'));
     draft.retry(key);
     expect(uploads).toHaveLength(1);

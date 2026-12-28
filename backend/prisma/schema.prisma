@@ -1,4 +1,4 @@
-// Looply DA1 — schema PostgreSQL thực thi gồm 18 model cho Prisma ORM 7.10.1.
+// Looply DA1 — schema PostgreSQL thực thi gồm 20 model cho Prisma ORM 7.10.1.
 // Các CHECK constraint và partial index tùy chỉnh nằm trong prisma/migrations; cần review cùng schema này.
 
 generator client {
@@ -100,6 +100,12 @@ enum OutboxStatus {
   FAILED
 }
 
+enum SettingValueType {
+  number
+  boolean
+  string
+}
+
 model Province {
   id        String    @id @default(uuid()) @db.Uuid
   code      String    @unique @db.VarChar(32)
@@ -151,6 +157,7 @@ model User {
   sentMessages             Message[]
   proposals                TransactionProposal[]
   notifications            Notification[]
+  settings                 UserSetting?
 
   @@index([provinceId])
   @@map("users")
@@ -495,4 +502,26 @@ model ProcessedEvent {
 
   @@unique([consumerName, eventId])
   @@map("processed_events")
+}
+
+model SystemSetting {
+  key         String           @id @db.VarChar(100)
+  value       String           @db.VarChar(255)
+  valueType   SettingValueType
+  description String           @db.VarChar(300)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+
+  @@map("system_settings")
+}
+
+model UserSetting {
+  userId      String   @id @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme       String   @default("light") @db.VarChar(16)
+  language    String   @default("vi") @db.VarChar(10)
+  notifyEmail Boolean  @default(true)
+  notifyChat  Boolean  @default(true)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("user_settings")
 }

@@ -11,9 +11,10 @@ import { ListingPrice } from '../components/listing-price';
 import { ListingFollow } from '../components/listing-follow';
 import type { ListingDetail } from '../models/listing.models';
 import { StartChat } from '../../chat/public-api';
+import { Avatar } from '../../user/public-api';
 
 @Component({
-  imports: [DatePipe, RouterLink, ListingGallery, ListingPrice, ListingFollow, StartChat],
+  imports: [DatePipe, RouterLink, ListingGallery, ListingPrice, ListingFollow, StartChat, Avatar],
   templateUrl: './detail.page.html',
   styleUrl: './detail.page.scss',
 })

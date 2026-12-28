@@ -967,6 +967,154 @@
         "x-implementation-status": "implemented"
       }
     },
+    "/api/config/public": {
+      "get": {
+        "operationId": "getPublicConfig",
+        "summary": "Return database-driven public listing upload limits.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfig"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-implementation-status": "implemented"
+      }
+    },
+    "/api/users/me/settings": {
+      "get": {
+        "operationId": "getMySettings",
+        "summary": "Read current user preferences; return defaults when no row exists.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-implementation-status": "implemented"
+      },
+      "patch": {
+        "operationId": "updateMySettings",
+        "summary": "Validate and upsert current user preferences.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserSettingsPatch"
+              }
+            }
+          }
+        },
+        "x-implementation-status": "implemented"
+      }
+    },
     "/api/provinces": {
       "get": {
         "operationId": "listProvinces",
@@ -3739,6 +3887,40 @@
             "$ref": "#/components/responses/Error"
           }
         }
+      },
+      "delete": {
+        "operationId": "chatHideAll",
+        "summary": "chatHideAll",
+        "tags": [
+          "Chat"
+        ],
+        "x-implementation-status": "implemented",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/api/conversations/{conversationId}": {
@@ -4688,6 +4870,54 @@
           }
         ],
         "description": "ACTIVE current session and ownership required. Cache-Control: no-store. No message preview. See docs/api/NOTIFICATION_DESIGN.md for event boundaries and concurrency."
+      },
+      "delete": {
+        "operationId": "deleteAllNotifications",
+        "summary": "Soft delete all own notifications",
+        "tags": [
+          "Notification"
+        ],
+        "x-implementation-status": "implemented",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Completed",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "description": "ACTIVE current session required. Idempotent soft delete of all caller's notifications without touching source data. Cache-Control: no-store."
       }
     },
     "/api/notifications/unread-count": {
@@ -5953,6 +6183,103 @@
           "pagination"
         ]
       },
+      "PublicConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "maxImages": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "maxVideos": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "maxImageSizeMb": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "maxVideoSizeMb": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "maxVideoDurationSec": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600
+          }
+        },
+        "required": [
+          "maxImages",
+          "maxVideos",
+          "maxImageSizeMb",
+          "maxVideoSizeMb",
+          "maxVideoDurationSec"
+        ]
+      },
+      "UserSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "theme": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark",
+              "system"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 10,
+            "pattern": "^[a-z]{2,3}(?:-[A-Z]{2})?$"
+          },
+          "notifyEmail": {
+            "type": "boolean"
+          },
+          "notifyChat": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "theme",
+          "language",
+          "notifyEmail",
+          "notifyChat"
+        ]
+      },
+      "UserSettingsPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "theme": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark",
+              "system"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 10,
+            "pattern": "^[a-z]{2,3}(?:-[A-Z]{2})?$"
+          },
+          "notifyEmail": {
+            "type": "boolean"
+          },
+          "notifyChat": {
+            "type": "boolean"
+          }
+        },
+        "minProperties": 1
+      },
       "ListingType": {
         "type": "string",
         "enum": [
@@ -6015,7 +6342,7 @@
               "format": "uuid"
             },
             "minItems": 1,
-            "maxItems": 5,
+            "maxItems": 20,
             "uniqueItems": true
           },
           "coverImageId": {
@@ -6447,7 +6774,8 @@
               "durationSeconds": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 180
+                "maximum": 3600,
+                "description": "Configured by system_settings listing.max_video_duration_sec (default 30)."
               },
               "position": {
                 "type": "null"
@@ -6862,7 +7190,8 @@
               "durationSeconds": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 180
+                "maximum": 3600,
+                "description": "Configured by system_settings listing.max_video_duration_sec (default 30)."
               },
               "expiresAt": {
                 "type": "string",
@@ -7090,6 +7419,16 @@
           "displayName": {
             "type": "string"
           },
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -7103,6 +7442,7 @@
         "required": [
           "userId",
           "displayName",
+          "avatarUrl",
           "status"
         ]
       },

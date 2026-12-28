@@ -1,7 +1,7 @@
 # Database Design — Looply Academic Phase 1
 
 ## Documents
-- [`schema.prisma`](schema.prisma): **consolidated logical design** for PostgreSQL / Prisma 7.10.1 (18 models), covering Auth, User, Listing, Media, Chat/Transaction, Notification/Outbox.
+- [`schema.prisma`](schema.prisma): **consolidated logical design** for PostgreSQL / Prisma 7.10.1 (20 models), covering Auth, User, Listing, Media, Chat/Transaction, Notification/Outbox, System/User Settings.
 - [`SCHEMA_REVIEW.md`](../archive/SCHEMA_REVIEW.md): cross-table constraints, concurrency, migrations, required tests.
 - [`postgres_constraints.reference.sql`](postgres_constraints.reference.sql): reference SQL CHECK/index, not approved migration.
 - [`INTEGRATION_TESTS.md`](../archive/INTEGRATION_TESTS.md): scope, safe execution, results, remaining issues.
@@ -10,9 +10,11 @@
 
 ## Status and Source of Truth
 
-**Chat — 20/11/2026:** `0006_chat_module` and `0007_chat_reservation_version` applied after verifying URL + `current_database() = looply_test`. Added `ListingCardSnapshot`, `Conversation.lastActivityAt`, delivered cursor, CHAT upload scope. Migration backfilled activity from real history, created no fake snapshots from current Listing, has rollback integration test on old schema. Dev/prod not migrated in Chat task. Phase verification below is historical evidence; current test state = seven migrations.
+**Settings — 28/12/2026:** `0008_settings` added `system_settings` (seed 5 listing limits), `user_settings` (theme/language/notifications, cascade by User), and supporting enum/CHECK. After verifying actual targets and existing `0001`–`0007`, migration was applied to `looply_test` and `looply_dev`; `npm run seed:provinces` upserted the 5 settings defaults on both. Full integration suite on `looply_test`: **36 files / 600 tests PASS**. Seven historical migrations remain unchanged.
 
-`docs/database/schema.prisma` is consolidated logical design. Executable schema: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma); migration history: [`backend/prisma/migrations/`](../../backend/prisma/migrations/). Seven migrations `0001_init`–`0007_chat_reservation_version` applied on `looply_test`; evidence/limits in [INTEGRATION_TESTS.md](../archive/INTEGRATION_TESTS.md). Read-only preflight 20/11/2026 confirmed dev `looply_dev` has `0001`–`0005`; `0006`/`0007` not applied to dev in Chat task. Passing schema tests ≠ feature acceptance.
+**Chat — 20/11/2026:** `0006_chat_module` and `0007_chat_reservation_version` applied after verifying URL + `current_database() = looply_test`. Added `ListingCardSnapshot`, `Conversation.lastActivityAt`, delivered cursor, CHAT upload scope. Migration backfilled activity from real history, created no fake snapshots from current Listing, has rollback integration test on old schema. Dev/prod not migrated in Chat task. Phase verification below is historical evidence; current test state = eight migrations.
+
+`docs/database/schema.prisma` is consolidated logical design. Executable schema: [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma); migration history: [`backend/prisma/migrations/`](../../backend/prisma/migrations/). Migration `0008_settings` is verified/applied on `looply_test` and `looply_dev`; earlier historical evidence on `looply_test` covered `0001_init`–`0007_chat_reservation_version`. Read-only preflight 20/11/2026 confirmed dev `looply_dev` had `0001`–`0005`; `0006`–`0008` were applied per task evidence with explicit target checks. Passing schema tests ≠ feature acceptance.
 
 Official requirements in `../requirements/modules/`. Reference SQL not fully aligned with executable migrations (esp. CHAT media, image messages, NULL checks); never use as migration substitute.
 

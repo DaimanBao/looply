@@ -28,7 +28,7 @@
 
 - Only signed-in users can create/send/view their Conversations; no Conversation with self or transaction on own Listing.
 - Listing and direct Conversations are separate types; direct Conversations have no transaction card.
-- Deleting a Conversation hides it only for deleting participant + preserves other participant's history; new message restores it.
+- Deleting a Conversation hides it only for deleting participant + preserves other participant's history; new message restores it. Caller may hide all their Conversations at once with the same one-sided semantics.
 - `HIDDEN` or `DELETED` Listing status doesn't prevent continued messaging in existing Conversation.
 - When either participant Blocks the other, new messages/proposals forbidden while history retained. Unblocking allows continuation under current rules (Block management belongs to User).
 

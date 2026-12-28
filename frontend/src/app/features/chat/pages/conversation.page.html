@@ -2,7 +2,11 @@
   <a class="back-button" routerLink="/chat" aria-label="Quay lại hộp thư" title="Quay lại hộp thư"
     >←</a
   >
-  <span class="header-avatar" aria-hidden="true">{{ peerInitial() }}</span>
+  @if (peerProfile(); as peer) {
+    <app-avatar class="header-avatar" [profile]="peer" />
+  } @else {
+    <span class="header-avatar" aria-hidden="true">…</span>
+  }
   <div class="header-identity">
     <h2>{{ peer()?.displayName || 'Cuộc trò chuyện' }}</h2>
     <span

@@ -62,9 +62,7 @@
       <section class="detail-section">
         <h2>Người đăng</h2>
         <div class="seller-row">
-          <span class="seller-avatar" aria-hidden="true">{{
-            item.owner.displayName.slice(0, 1).toUpperCase()
-          }}</span>
+          <app-avatar class="seller-avatar" [profile]="item.owner" />
           <a [routerLink]="['/users', item.owner.id]" class="seller-name">{{
             item.owner.displayName
           }}</a>

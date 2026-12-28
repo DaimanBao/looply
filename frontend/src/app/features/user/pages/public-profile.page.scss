@@ -5,7 +5,7 @@
 
 .profile-banner {
   height: 84px;
-  background: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 100%);
+  background: var(--profile-banner);
   border-bottom: 1px solid var(--line);
 }
 

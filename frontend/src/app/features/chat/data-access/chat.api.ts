@@ -85,6 +85,11 @@ export class ChatApi {
     return firstValueFrom(this.http.delete<void>(`${this.base}/conversations/${id}`));
   }
 
+  /** Ẩn toàn bộ hội thoại khỏi Inbox cá nhân, không ảnh hưởng lịch sử đối phương. */
+  hideAll() {
+    return firstValueFrom(this.http.delete<void>(`${this.base}/conversations`));
+  }
+
   /** Upload raw image theo cùng Auth interceptor với các API khác. */
   async upload(id: string, file: File): Promise<string> {
     const row = record(

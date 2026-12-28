@@ -72,6 +72,10 @@ export function conversationDto(row: ConversationRow, userId: string, unreadCoun
       userId: p.userId,
       displayName: p.user.displayName,
       status: p.user.status,
+      avatarUrl:
+        p.user.status !== "DELETED" && p.user.avatarMediaId
+          ? `/api/users/${p.userId}/avatar`
+          : null,
     })),
     hidden: !!row.participants.find((p) => p.userId === userId)?.hiddenAt,
     listing: listing

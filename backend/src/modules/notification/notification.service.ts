@@ -95,6 +95,14 @@ export class NotificationService {
     await this.events.changed({ recipientId: principal.userId, notificationId: null });
   }
 
+  /** Soft delete toàn bộ notification của caller; giữ nguyên dữ liệu nguồn và tài khoản khác. */
+  async removeAll(principal: Principal): Promise<void> {
+    await this.authorized(principal, async (tx) => {
+      await this.repository.removeAll(principal.userId, new Date(), tx);
+    });
+    await this.events.changed({ recipientId: principal.userId, notificationId: null });
+  }
+
   /** Kiểm tra lại đích trước điều hướng; API Chat tiếp tục phân quyền khi tải nội dung. */
   target(principal: Principal, id: string) {
     return this.authorized(principal, async (tx) => {

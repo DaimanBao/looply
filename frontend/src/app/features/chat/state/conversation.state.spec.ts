@@ -15,8 +15,8 @@ const conversation: ChatConversation = {
   id: conversationId,
   type: 'DIRECT',
   participants: [
-    { userId, displayName: 'Một', status: 'ACTIVE' },
-    { userId: peerId, displayName: 'Hai', status: 'ACTIVE' },
+    { userId, displayName: 'Một', status: 'ACTIVE', avatarUrl: null },
+    { userId: peerId, displayName: 'Hai', status: 'ACTIVE', avatarUrl: null },
   ],
   listing: null,
   unreadCount: 0,

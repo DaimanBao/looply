@@ -1,6 +1,8 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Injectable, OnDestroy, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
+import { PublicConfigService } from '../../../core/config/public-config.service';
+import { DEFAULT_PUBLIC_CONFIG, type PublicConfig } from '../../../core/http/api.models';
 import { MediaUploadApi } from '../data-access/media-upload.api';
 
 export interface DraftAsset {
@@ -16,20 +18,22 @@ export interface DraftAsset {
 }
 
 /** Kiểm tra sơ bộ theo bytes và MIME; server vẫn xác minh chữ ký và thời lượng thật. */
-export function mediaFileError(file: File): string {
+export function mediaFileError(file: File, limits: PublicConfig = DEFAULT_PUBLIC_CONFIG): string {
   const image = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
   const video = ['video/mp4', 'video/webm'].includes(file.type);
   if (!image && !video) return 'Chọn JPEG, PNG, WebP, MP4 hoặc WebM.';
-  if (!file.size || file.size > (image ? 10 : 100) * 1024 * 1024)
+  const maxMb = image ? limits.maxImageSizeMb : limits.maxVideoSizeMb;
+  if (!file.size || file.size > maxMb * 1024 * 1024)
     return image
-      ? 'Ảnh phải có dữ liệu và tối đa 10 MiB.'
-      : 'Video phải có dữ liệu và tối đa 100 MiB.';
+      ? `Ảnh phải có dữ liệu và tối đa ${limits.maxImageSizeMb} MiB.`
+      : `Video phải có dữ liệu và tối đa ${limits.maxVideoSizeMb} MiB.`;
   return '';
 }
 
 @Injectable()
 export class MediaDraft implements OnDestroy {
   private readonly api = inject(MediaUploadApi);
+  private readonly config = inject(PublicConfigService);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly requests = new Map<number, Subscription>();
   private sequence = 0;
@@ -63,17 +67,21 @@ export class MediaDraft implements OnDestroy {
   /** Thêm từng tệp trong giới hạn; preview chỉ dùng Blob URL do editor sở hữu. */
   add(files: readonly File[]): void {
     this.error.set('');
+    const limits = this.config.config();
     for (const file of files) {
-      const invalid = mediaFileError(file);
+      const invalid = mediaFileError(file, limits);
       if (invalid) {
         this.error.set(invalid);
         continue;
       }
       const type = file.type.startsWith('image/') ? 'IMAGE' : 'VIDEO';
       if (
-        this.assets().filter((asset) => asset.type === type).length >= (type === 'IMAGE' ? 5 : 1)
+        this.assets().filter((asset) => asset.type === type).length >=
+        (type === 'IMAGE' ? limits.maxImages : limits.maxVideos)
       ) {
-        this.error.set('Mỗi bài tối đa 5 ảnh và 1 video. Bỏ tệp cũ trước khi chọn tệp thay thế.');
+        this.error.set(
+          `Mỗi bài tối đa ${limits.maxImages} ảnh và ${limits.maxVideos} video. Bỏ tệp cũ trước khi chọn tệp thay thế.`,
+        );
         continue;
       }
       const asset: DraftAsset = {
@@ -118,7 +126,7 @@ export class MediaDraft implements OnDestroy {
       error: () => {
         this.patch(key, { state: 'failed' });
         this.error.set(
-          'Upload thất bại hoặc video không hợp lệ (tối đa 180 giây). Có thể thử lại hoặc bỏ tệp.',
+          `Upload thất bại hoặc video không hợp lệ (tối đa ${this.config.config().maxVideoDurationSec} giây). Có thể thử lại hoặc bỏ tệp.`,
         );
       },
     });
@@ -128,11 +136,12 @@ export class MediaDraft implements OnDestroy {
   /** Từ chối sớm video quá dài khi browser đọc được metadata; server vẫn xác minh độc lập. */
   validateDuration(key: number, duration: number): void {
     const asset = this.assets().find((entry) => entry.key === key);
+    const maxDuration = this.config.config().maxVideoDurationSec;
     if (
       !asset ||
       asset.type !== 'VIDEO' ||
       !asset.temporary ||
-      (duration <= 180 && duration > 0 && Number.isFinite(duration))
+      (duration <= maxDuration && duration > 0 && Number.isFinite(duration))
     )
       return;
     this.requests.get(key)?.unsubscribe();
@@ -140,7 +149,7 @@ export class MediaDraft implements OnDestroy {
     if (asset.id) this.cancel(asset.id);
     this.patch(key, { id: null, state: 'failed', invalidDuration: true });
     this.error.set(
-      'Video phải có thời lượng hợp lệ và tối đa 180 giây. Bỏ tệp và chọn video khác.',
+      `Video phải có thời lượng hợp lệ và tối đa ${maxDuration} giây. Bỏ tệp và chọn video khác.`,
     );
   }
 

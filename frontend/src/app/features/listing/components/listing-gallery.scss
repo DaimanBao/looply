@@ -6,5 +6,5 @@ nav {
 }
 [aria-pressed='true'] {
   background: var(--green);
-  color: white;
+  color: var(--on-primary);
 }

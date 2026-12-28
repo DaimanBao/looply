@@ -12,9 +12,10 @@ import {
 
 /** Controller ánh xạ HTTP, không giữ query database hoặc quy tắc nghiệp vụ. */
 export function createNotificationController(service: NotificationService) {
+  const emptyQuery = z.strictObject({});
   const byId = z.object({
     params: z.object({ notificationId }),
-    query: z.strictObject({}),
+    query: emptyQuery,
   });
   const readBody = z.object({ body: notificationRead });
   /** Trả trang thông báo riêng tư đã qua middleware validation. */
@@ -47,9 +48,14 @@ export function createNotificationController(service: NotificationService) {
     await service.remove(principal(response), params.notificationId);
     response.sendStatus(204);
   });
+  /** Xóa mềm toàn bộ thông báo cá nhân của caller. */
+  const removeAll = validatedHandler(z.object({ query: emptyQuery }), async (_input, response) => {
+    await service.removeAll(principal(response));
+    response.sendStatus(204);
+  });
   /** Resolve đích có quyền trước khi UI điều hướng. */
   const target = validatedHandler(byId, async ({ params }, response) => {
     response.json(await service.target(principal(response), params.notificationId));
   });
-  return { list, count, read, readAll, remove, target };
+  return { list, count, read, readAll, remove, removeAll, target };
 }

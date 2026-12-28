@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { SessionService } from './core/auth/session.service';
 import { activeGuard, sessionGuard } from './core/auth/auth.guards';
 import { sessionDestination } from './core/auth/session-destination';
+import { ThemeService } from './core/theme/theme.service';
 import { ActionState } from './shared/ui/action-state';
 import { BrandLogo } from './shared/ui/brand-logo';
 import { Feedback } from './shared/ui/feedback';
@@ -28,6 +29,7 @@ import { Avatar, ProfileStore } from './features/user/public-api';
 })
 export class App {
   readonly session = inject(SessionService);
+  readonly theme = inject(ThemeService);
   readonly profileStore = inject(ProfileStore);
   private readonly router = inject(Router);
   readonly logoutState = new ActionState();
@@ -77,6 +79,11 @@ export class App {
 
   closeUserMenu(): void {
     this.userMenuOpen.set(false);
+  }
+
+  /** Toggle giao diện nhanh trên Top Bar; ThemeService tự đồng bộ server khi đăng nhập. */
+  toggleTheme(): void {
+    void this.theme.toggle();
   }
 
   submitQuickSearch(event: Event): void {

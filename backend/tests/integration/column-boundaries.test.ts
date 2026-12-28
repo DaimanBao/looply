@@ -20,6 +20,18 @@ describe("Database column boundaries and defaults", () => {
       for (const [table, row] of Object.entries(rows)) {
         for (const column of columns.rows.filter((entry) => entry.table_name === table)) {
           await client.query("SAVEPOINT column_boundary");
+          if (table === "user_settings" && column.column_name === "theme") {
+            const allowed = await updateRow(client, table, row.id, { theme: "system" });
+            expect(allowed.theme).toBe("system");
+            await client.query("ROLLBACK TO SAVEPOINT column_boundary");
+            await expect(
+              updateRow(client, table, row.id, { theme: "blue" }),
+              `${table}.${column.column_name}`,
+            ).rejects.toMatchObject({ code: "23514" });
+            await client.query("ROLLBACK TO SAVEPOINT column_boundary");
+            checked++;
+            continue;
+          }
           const atLimit = await updateRow(client, table as keyof typeof rows, row.id, {
             [column.column_name]: "a".repeat(column.max_length),
           });

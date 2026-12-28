@@ -21,6 +21,7 @@ export class InboxState {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly confirm = signal<string | null>(null);
+  readonly confirmAll = signal(false);
   readonly busy = signal(false);
   private revision = 0;
   private identity = -1;
@@ -85,6 +86,7 @@ export class InboxState {
       this.rows.set([]);
       this.next.set(null);
       this.confirm.set(null);
+      this.confirmAll.set(false);
       if (identity !== this.identity) {
         this.userId.set('');
         this.busy.set(false);
@@ -139,6 +141,27 @@ export class InboxState {
       await this.api.hide(id);
       if (identity !== this.session.identityVersion()) return false;
       this.confirm.set(null);
+      await this.load();
+      return identity === this.session.identityVersion();
+    } catch (error) {
+      if (identity === this.session.identityVersion()) this.error.set(apiError(error));
+      return false;
+    } finally {
+      if (identity === this.session.identityVersion()) this.busy.set(false);
+    }
+  }
+
+  /** Ẩn toàn bộ hội thoại của danh tính hiện tại và tải lại Inbox sau khi server xác nhận. */
+  async hideAll(): Promise<boolean> {
+    if (this.busy()) return false;
+    const identity = this.session.identityVersion();
+    this.busy.set(true);
+    this.revision++;
+    this.loading.set(false);
+    try {
+      await this.api.hideAll();
+      if (identity !== this.session.identityVersion()) return false;
+      this.confirmAll.set(false);
       await this.load();
       return identity === this.session.identityVersion();
     } catch (error) {

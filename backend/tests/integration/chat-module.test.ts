@@ -364,6 +364,62 @@ describe("Chat PostgreSQL/HTTP integration", () => {
     ).toHaveLength(1);
   });
 
+  it("hides all caller conversations without affecting peers and restores only on new message", async () => {
+    const directRow = await direct();
+    const strangerRow = await fixture.chat.conversations.create(owner.principal, {
+      type: "DIRECT",
+      userId: stranger.principal.userId,
+    });
+    const item = await listing();
+    const listingRow = await fixture.chat.conversations.create(contact.principal, {
+      type: "LISTING",
+      listingId: item.id,
+    });
+    const ownerInbox = () => fixture.chat.conversations.inbox(owner.principal, { limit: 30 });
+    const contactInbox = () => fixture.chat.conversations.inbox(contact.principal, { limit: 30 });
+    const firstMessage = await fixture.chat.messages.send(contact.principal, directRow.id, {
+      requestId: randomUUID(),
+      content: "Trước khi ẩn",
+    });
+    expect((await ownerInbox()).data).toHaveLength(3);
+    await request(fixture.app).delete("/api/conversations").expect(401);
+    await request(fixture.app)
+      .delete("/api/conversations")
+      .query({ unexpected: "value" })
+      .auth(owner.token, { type: "bearer" })
+      .expect(400);
+    await request(fixture.app)
+      .delete("/api/conversations")
+      .auth(owner.token, { type: "bearer" })
+      .expect(204);
+    await request(fixture.app)
+      .delete("/api/conversations")
+      .auth(owner.token, { type: "bearer" })
+      .expect(204);
+    expect((await ownerInbox()).data).toHaveLength(0);
+    expect((await contactInbox()).data.map((row) => row.id).sort()).toEqual(
+      [directRow.id, listingRow.id].sort(),
+    );
+    expect(
+      (await fixture.chat.conversations.inbox(stranger.principal, { limit: 30 })).data.map(
+        (row) => row.id,
+      ),
+    ).toEqual([strangerRow.id]);
+    expect(
+      (await fixture.chat.messages.history(owner.principal, directRow.id, { limit: 30 })).data,
+    ).toHaveLength(1);
+    await fixture.chat.messages.send(contact.principal, directRow.id, {
+      requestId: firstMessage.requestId,
+      content: "Trước khi ẩn",
+    });
+    expect((await ownerInbox()).data).toHaveLength(0);
+    await fixture.chat.messages.send(contact.principal, directRow.id, {
+      requestId: randomUUID(),
+      content: "Khôi phục hội thoại",
+    });
+    expect((await ownerInbox()).data.map((row) => row.id)).toEqual([directRow.id]);
+  });
+
   it("counts unread across a page using each conversation's read boundary and sender", async () => {
     const withCursor = await direct();
     const unread = await fixture.chat.conversations.create(owner.principal, {

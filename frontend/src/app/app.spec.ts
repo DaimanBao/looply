@@ -12,6 +12,8 @@ class RoutedPage {}
 
 describe('App', () => {
   beforeEach(async () => {
+    localStorage.removeItem('theme');
+    document.documentElement.removeAttribute('data-theme');
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -39,6 +41,22 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('nav')?.textContent).toContain('Đăng nhập');
     expect(compiled.querySelector('nav')?.textContent).not.toContain('Bảo mật');
+  });
+
+  it('toggles dark mode from the top bar and persists the local preference', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.theme-toggle',
+    );
+    expect(button).toBeTruthy();
+    expect(button?.getAttribute('aria-label')).toBe('Chuyển sang giao diện tối');
+    button?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(localStorage.getItem('theme')).toBe('dark');
+    expect(button?.getAttribute('aria-label')).toBe('Chuyển sang giao diện sáng');
   });
   it('restricts pending-account navigation to deletion and logout', async () => {
     TestBed.inject(SessionService).accept({

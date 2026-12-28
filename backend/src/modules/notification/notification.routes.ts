@@ -14,6 +14,7 @@ export function createNotificationRouter(
   router.get("/notifications/unread-count", controller.count);
   router.put("/notifications/read-all", controller.readAll);
   router.put("/notifications/:notificationId/read", controller.read);
+  router.delete("/notifications", controller.removeAll);
   router.delete("/notifications/:notificationId", controller.remove);
   router.get("/notifications/:notificationId/target", controller.target);
   return router;

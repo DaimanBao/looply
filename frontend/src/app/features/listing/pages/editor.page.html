@@ -122,8 +122,9 @@
       }
       <label for="listing-files">Ảnh và video</label>
       <p>
-        1–5 ảnh JPEG/PNG/WebP, tối đa 10 MiB/ảnh. Tối đa 1 video MP4/WebM, 100 MiB, 180 giây. Tệp
-        được tải lên ngay khi chọn.
+        1–{{ limits().maxImages }} ảnh JPEG/PNG/WebP, tối đa {{ limits().maxImageSizeMb }} MiB/ảnh.
+        Tối đa {{ limits().maxVideos }} video MP4/WebM, {{ limits().maxVideoSizeMb }} MiB,
+        {{ limits().maxVideoDurationSec }} giây. Tệp được tải lên ngay khi chọn.
       </p>
       <input
         id="listing-files"
@@ -210,3 +211,28 @@
     </fieldset>
   </form>
 }
+<dialog #confirmDialog aria-labelledby="editor-confirm-title" (cancel)="resolveConfirmation(false)">
+  @if (confirmation(); as prompt) {
+    <h2 id="editor-confirm-title">{{ prompt.title }}</h2>
+    <p>{{ prompt.message }}</p>
+    <div class="dialog-actions">
+      <button
+        type="button"
+        class="secondary"
+        (click)="resolveConfirmation(false)"
+        [disabled]="editor.busy()"
+      >
+        Hủy
+      </button>
+      <button
+        type="button"
+        [class.primary]="!prompt.danger"
+        [class.danger]="prompt.danger"
+        (click)="resolveConfirmation(true)"
+        [disabled]="editor.busy()"
+      >
+        {{ prompt.confirmLabel }}
+      </button>
+    </div>
+  }
+</dialog>

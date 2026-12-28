@@ -37,6 +37,13 @@ import { createListingDiscoveryRouter } from "./modules/listing/listing-discover
 import { createChatModule } from "./modules/chat";
 import { createNotificationModule } from "./modules/notification";
 import { createReminderModule } from "./modules/reminder";
+import {
+  createSettingsController,
+  createSettingsRouter,
+  SettingsRepository,
+  SystemSettingsService,
+  UserSettingsService,
+} from "./modules/settings";
 import type { Logger } from "pino";
 
 /** Lắp ghép storage local riêng cho development hoặc adapter S3-compatible đã cấu hình cho production. */
@@ -72,7 +79,12 @@ export function createFeatures(
     storage = createStorage(config),
     namespace,
     logger,
-  }: { providers?: AuthProviders; storage?: ObjectStore; namespace?: string; logger?: Logger } = {},
+  }: {
+    providers?: AuthProviders;
+    storage?: ObjectStore;
+    namespace?: string;
+    logger?: Logger;
+  } = {},
 ) {
   const auth = createAuthModule(db, config, { providers, namespace, logger });
   const notifications = createNotificationModule(db, auth.sessions, logger);
@@ -92,17 +104,21 @@ export function createFeatures(
   const deletion = new DeletionService(deletionRepository, auth.sessions, auth.credentials);
   const mediaCleanupRepository = new MediaCleanupRepository(db);
   const listingMediaRepository = new ListingMediaRepository(db);
-  const listingMedia = new ListingMediaService(listingMediaRepository, storage);
+  const settingsRepository = new SettingsRepository(db);
+  const systemSettings = new SystemSettingsService(settingsRepository);
+  const userSettings = new UserSettingsService(settingsRepository, auth.sessions);
+  const listingMedia = new ListingMediaService(listingMediaRepository, storage, systemSettings);
   const listingUploads = new ListingUploadService(
     listingMedia,
     listingMediaRepository,
     auth.sessions,
+    systemSettings,
   );
   const listingRepository = new ListingRepository(db);
   const listings = new ListingService(
     listingRepository,
     auth.sessions,
-    new ListingManifestService(listingMediaRepository, listingMedia, storage),
+    new ListingManifestService(listingMediaRepository, listingMedia, storage, systemSettings),
   );
   const discovery = new ListingDiscoveryService(
     listingRepository,
@@ -136,6 +152,8 @@ export function createFeatures(
     chat,
     notifications,
     reminders,
+    systemSettings,
+    userSettings,
     routers: [
       ...auth.routers,
       chat.router,
@@ -155,7 +173,12 @@ export function createFeatures(
           auth.sessions,
         ),
       ),
-      createListingUploadRouter(createListingUploadController(listingUploads), auth.sessions),
+      createListingUploadRouter(
+        createListingUploadController(listingUploads),
+        auth.sessions,
+        systemSettings,
+      ),
+      createSettingsRouter(createSettingsController(systemSettings, userSettings), auth.sessions),
     ],
   };
 }

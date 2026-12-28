@@ -1,5 +1,6 @@
 import type { DatabaseTransaction } from "../../shared/database/prisma";
 import { AppError } from "../../shared/errors/app-error";
+import { defaultListingLimits, type ListingLimits, type ListingLimitsSource } from "../settings";
 import type { ListingMediaRepository } from "./listing-media.repository";
 import type { ListingMediaService } from "./listing-media.service";
 import type { ObjectStore } from "./object-store";
@@ -7,7 +8,11 @@ import { listingMediaObjectKeys, videoObjectKeys } from "./media-object-keys";
 import type { Readable } from "node:stream";
 import { videoRange } from "./video-range";
 
-type MediaManifest = { imageIds: string[]; coverImageId?: string; videoId: string | null };
+type MediaManifest = {
+  imageIds: string[];
+  coverImageId?: string;
+  videoId: string | null;
+};
 export type MediaDelivery = {
   body: Buffer | Readable | null;
   status: 200 | 206 | 416;
@@ -22,6 +27,7 @@ export class ListingManifestService {
     private readonly repository: ListingMediaRepository,
     private readonly lifecycle: ListingMediaService,
     private readonly storage: ObjectStore,
+    private readonly settings?: ListingLimitsSource,
   ) {}
 
   /** Khóa tập hợp trước mọi ghi; rollback khôi phục cover, thành viên cũ và sự kiện cleanup bền vững. */
@@ -31,15 +37,22 @@ export class ListingManifestService {
     manifest: MediaManifest,
     tx: DatabaseTransaction,
   ): Promise<void> {
+    const limits = await this.limits();
     const current = await this.repository.members(listingId, tx);
     const finalAssets: Array<{ id: string; position: number | null }> = manifest.imageIds.map(
       (id, position) => ({ id, position }),
     );
     if (manifest.videoId) finalAssets.push({ id: manifest.videoId, position: null });
     const finalIds = finalAssets.map((asset) => asset.id);
+    const currentIds = new Set(current.map((asset) => asset.id.toLowerCase()));
+    const newImages = manifest.imageIds.filter((id) => !currentIds.has(id.toLowerCase()));
+    const newVideo = manifest.videoId !== null && !currentIds.has(manifest.videoId.toLowerCase());
+    const imageCount = manifest.imageIds.length;
+    const videoCount = manifest.videoId ? 1 : 0;
     if (
-      manifest.imageIds.length < 1 ||
-      manifest.imageIds.length > 5 ||
+      imageCount < 1 ||
+      (newImages.length > 0 && imageCount > limits.maxImages) ||
+      (newVideo && videoCount > limits.maxVideos) ||
       new Set(finalIds).size !== finalIds.length ||
       (manifest.coverImageId && !manifest.imageIds.includes(manifest.coverImageId))
     )
@@ -143,7 +156,9 @@ export class ListingManifestService {
           mimeType: asset.mimeType,
           acceptRanges: "bytes",
           ...(interval.partial
-            ? { contentRange: `bytes ${interval.start}-${interval.end}/${size}` }
+            ? {
+                contentRange: `bytes ${interval.start}-${interval.end}/${size}`,
+              }
             : {}),
         };
       } catch {
@@ -168,6 +183,16 @@ export class ListingManifestService {
       };
     } catch {
       throw new AppError(503, "MEDIA_UNAVAILABLE", "Media is temporarily unavailable.");
+    }
+  }
+
+  /** Đọc giới hạn media đã cache; fallback an toàn khi chưa có cấu hình động. */
+  private async limits(): Promise<ListingLimits> {
+    if (!this.settings) return { ...defaultListingLimits };
+    try {
+      return await this.settings.listingLimits();
+    } catch {
+      return { ...defaultListingLimits };
     }
   }
 }

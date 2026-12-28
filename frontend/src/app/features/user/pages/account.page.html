@@ -9,6 +9,25 @@
 @if (state.error()) {
   <button (click)="load()">Thử lại</button>
 }
+<section class="card">
+  <h2>Giao diện</h2>
+  <p class="muted">Chọn chế độ hiển thị và đồng bộ theo tài khoản khi đăng nhập.</p>
+  <div class="tabs" role="group" aria-label="Chế độ giao diện">
+    @for (option of themes; track option.value) {
+      <button
+        type="button"
+        [attr.aria-pressed]="theme.preference() === option.value"
+        (click)="theme.setTheme(option.value)"
+        [disabled]="theme.busy()"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </div>
+  @if (theme.error()) {
+    <p class="notice warning" role="alert">{{ theme.error() }}</p>
+  }
+</section>
 @if (store.profile(); as profile) {
   <section class="card profile-hero">
     <app-avatar [profile]="profile" />

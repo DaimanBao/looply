@@ -5,7 +5,7 @@
 .composer {
   padding: 14px 22px 10px;
   border-top: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
 }
 .composer-row {
   display: flex;
@@ -79,7 +79,7 @@
   clip-path: inset(50%);
 }
 .composer-row:has(.file-input:focus-visible) .attach-button {
-  outline: 3px solid #b77b21;
+  outline: 3px solid var(--highlight-outline);
 }
 .composer-hint {
   margin: 7px 54px 0;
@@ -103,10 +103,10 @@
 .attachment-preview button {
   padding: 4px 12px;
   margin-left: auto;
-  background: #f0f5ef;
+  background: var(--surface-panel);
 }
 .composer-error {
-  color: #96303a;
+  color: var(--danger-text);
   margin-bottom: 8px;
   font-size: 0.82rem;
 }

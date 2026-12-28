@@ -18,7 +18,7 @@ export class ChatMediaService {
   /** Xử lý cùng quy tắc JPG/PNG/WebP 10 MiB, loại metadata và giới hạn pixel như Listing. */
   async optimize(input: Buffer) {
     try {
-      return await optimizeListingImage(input);
+      return await optimizeListingImage(input, { maxImageSizeMb: 10 });
     } catch (error) {
       if (error instanceof AppError && error.code === "MEDIA_VIDEO_UNAVAILABLE")
         throw new AppError(

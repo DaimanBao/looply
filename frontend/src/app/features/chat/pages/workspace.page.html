@@ -13,16 +13,35 @@
     }
   </section>
 </div>
-<dialog #hideDialog aria-labelledby="hide-title" (cancel)="state.confirm.set(null)">
-  <h2 id="hide-title">Ẩn hội thoại?</h2>
-  <p>Hội thoại sẽ rời Inbox của bạn và xuất hiện lại khi có tin nhắn mới. Lịch sử vẫn được giữ.</p>
-  @if (state.error()) {
-    <p role="alert">{{ state.error() }}</p>
+<dialog #hideDialog aria-labelledby="hide-title" (cancel)="cancelHide()">
+  @if (state.confirmAll()) {
+    <h2 id="hide-title">Ẩn tất cả hội thoại?</h2>
+    <p>
+      Tất cả hội thoại sẽ rời Inbox của bạn và xuất hiện lại khi có tin nhắn mới. Đối phương vẫn giữ
+      lịch sử.
+    </p>
+    @if (state.error()) {
+      <p role="alert">{{ state.error() }}</p>
+    }
+    <div class="dialog-actions">
+      <button type="button" (click)="cancelHide()" [disabled]="state.busy()">Hủy</button
+      ><button class="primary" type="button" (click)="hideAll()" [disabled]="state.busy()">
+        Xác nhận ẩn tất cả
+      </button>
+    </div>
+  } @else {
+    <h2 id="hide-title">Ẩn hội thoại?</h2>
+    <p>
+      Hội thoại sẽ rời Inbox của bạn và xuất hiện lại khi có tin nhắn mới. Lịch sử vẫn được giữ.
+    </p>
+    @if (state.error()) {
+      <p role="alert">{{ state.error() }}</p>
+    }
+    <div class="dialog-actions">
+      <button type="button" (click)="cancelHide()" [disabled]="state.busy()">Hủy</button
+      ><button class="primary" type="button" (click)="hide()" [disabled]="state.busy()">
+        Xác nhận ẩn
+      </button>
+    </div>
   }
-  <div class="dialog-actions">
-    <button type="button" (click)="state.confirm.set(null)" [disabled]="state.busy()">Hủy</button
-    ><button class="primary" type="button" (click)="hide()" [disabled]="state.busy()">
-      Xác nhận ẩn
-    </button>
-  </div>
 </dialog>

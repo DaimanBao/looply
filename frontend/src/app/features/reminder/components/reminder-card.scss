@@ -3,10 +3,10 @@
   flex-shrink: 0;
 }
 .reminder {
-  border: 1px solid #d5e3d8;
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px 16px;
-  background: #f0f6ef;
+  background: var(--surface-panel);
   margin-bottom: 16px;
 }
 .heading {

@@ -2,6 +2,7 @@ interface ChatParticipant {
   userId: string;
   displayName: string;
   status: string;
+  avatarUrl: string | null;
 }
 
 export interface ChatListing {

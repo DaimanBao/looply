@@ -23,6 +23,7 @@ import { ProposalPanel } from '../components/proposal-panel';
 import { InboxState } from '../state/inbox.state';
 import type { ChatProposalInput } from '../models/chat.models';
 import { loadTargetHistory } from './target-history';
+import { Avatar } from '../../user/public-api';
 
 @Component({
   selector: 'app-conversation',
@@ -33,6 +34,7 @@ import { loadTargetHistory } from './target-history';
     ChatComposer,
     MessageHistory,
     ProposalPanel,
+    Avatar,
   ],
   providers: [ConversationState],
   templateUrl: './conversation.page.html',
@@ -66,10 +68,12 @@ export class ConversationPage {
       .conversation()
       ?.participants.find((participant) => participant.userId !== this.state.userId()),
   );
-  /** Avatar không cắt đôi ký tự Unicode ngoài BMP trong display name. */
-  readonly peerInitial = computed(
-    () => [...(this.peer()?.displayName ?? '')][0]?.toLocaleUpperCase('vi') || '…',
-  );
+  readonly peerProfile = computed(() => {
+    const peer = this.peer();
+    return peer
+      ? { id: peer.userId, displayName: peer.displayName, avatarUrl: peer.avatarUrl }
+      : null;
+  });
   readonly types = { SALE: 'Mua bán', RENT: 'Cho thuê', EXCHANGE: 'Trao đổi' };
   readonly listingStates = { ACTIVE: 'Đang hiển thị', HIDDEN: 'Đã ẩn', DELETED: 'Đã xóa' };
   readonly form = new FormGroup({ content: new FormControl('', { nonNullable: true }) });

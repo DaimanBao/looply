@@ -22,7 +22,9 @@ export class ListingManagementApi {
 
   /** Tạo bài cùng manifest cuối, không tự phát lại POST khi mất kết nối. */
   create(input: ListingInput) {
-    return this.http.post<unknown>(`${this.base}/listings`, input).pipe(map(decodeListingDetail));
+    return this.http
+      .post<unknown>(`${this.base}/listings`, input)
+      .pipe(map((value) => decodeListingDetail(value)));
   }
 
   /** Giữ phiên bản đọc ban đầu làm hàng rào chống ghi đè từ editor khác. */
@@ -38,7 +40,7 @@ export class ListingManagementApi {
         expectedVersion,
         confirmConversationImpact,
       })
-      .pipe(map(decodeListingDetail));
+      .pipe(map((value) => decodeListingDetail(value)));
   }
 
   /** Ẩn/hiện bằng endpoint riêng và xác nhận mở lại đã được người dùng chọn. */
@@ -54,7 +56,7 @@ export class ListingManagementApi {
         status,
         confirmReopenAfterAccepted,
       })
-      .pipe(map(decodeListingDetail));
+      .pipe(map((value) => decodeListingDetail(value)));
   }
 
   /** Xóa mềm chỉ sau xác nhận, không gọi endpoint hủy TEMP cho media đã gắn. */

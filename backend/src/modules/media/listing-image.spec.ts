@@ -37,6 +37,15 @@ describe("Listing image processor", () => {
     expect(thumbnail.exif).toBeUndefined();
     expect(output.detail.length).toBeLessThan(input.length);
   });
+  it("rejects images over the configured size limit", async () => {
+    await expect(optimizeListingImage(Buffer.alloc(5 * 1024 * 1024 + 1))).rejects.toMatchObject({
+      status: 413,
+      code: "PAYLOAD_TOO_LARGE",
+    });
+    await expect(
+      optimizeListingImage(Buffer.alloc(2 * 1024 * 1024 + 1), { maxImageSizeMb: 2 }),
+    ).rejects.toMatchObject({ status: 413, code: "PAYLOAD_TOO_LARGE" });
+  });
   it("rejects GIF, spoofed/truncated files and recognized videos without accepting client metadata", async () => {
     const gif = await sharp({ create: { width: 2, height: 2, channels: 3, background: "red" } })
       .gif()

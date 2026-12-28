@@ -4,6 +4,8 @@ import { signal } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { SessionService } from '../../../core/auth/session.service';
+import { PublicConfigService } from '../../../core/config/public-config.service';
+import { DEFAULT_PUBLIC_CONFIG } from '../../../core/http/api.models';
 import { UserApi } from '../../user/public-api';
 import { MediaDraft } from '../../media/public-api';
 import { MediaUploadApi } from '../../media/data-access/media-upload.api';
@@ -17,6 +19,7 @@ describe('Listing editor orchestration', () => {
   let editor: ListingEditor;
   let detail: ListingDetail;
   let generation: number;
+  let limits: ReturnType<typeof signal<typeof DEFAULT_PUBLIC_CONFIG>>;
   const create = vi.fn();
   const update = vi.fn();
   const visibility = vi.fn();
@@ -25,11 +28,13 @@ describe('Listing editor orchestration', () => {
   beforeEach(() => {
     detail = listingFixture();
     generation = 1;
+    limits = signal({ ...DEFAULT_PUBLIC_CONFIG });
     for (const mock of [create, update, visibility, remove]) mock.mockReset();
     TestBed.configureTestingModule({
       providers: [
         ListingEditor,
         MediaDraft,
+        { provide: PublicConfigService, useValue: { config: limits } },
         {
           provide: SessionService,
           useValue: { token: signal('token'), identityVersion: () => generation },
@@ -68,6 +73,51 @@ describe('Listing editor orchestration', () => {
       rentalUnit: null,
       media: { imageIds: [detail.cover.id] },
     });
+  });
+
+  it('opens, edits text and removes media on a legacy listing above the current image limit', async () => {
+    limits.set({ ...DEFAULT_PUBLIC_CONFIG, maxImages: 3 });
+    const base = listingFixture();
+    const media = Array.from({ length: 5 }, (_, position) => {
+      const id = `00000000-0000-4000-8000-${String(position + 11).padStart(12, '0')}`;
+      return {
+        ...base.cover,
+        id,
+        position,
+        isCover: position === 0,
+        deliveryPath: `/api/listings/${base.id}/media/${id}`,
+      };
+    });
+    detail = listingFixture({ cover: media[0], media });
+    await editor.load(detail.id);
+    expect(editor.ready()).toBe(true);
+    expect(editor.media.assets()).toHaveLength(5);
+    expect(editor.media.manifest()?.imageIds).toEqual(media.map((asset) => asset.id));
+
+    editor.media.add([new File(['x'], 'new.png', { type: 'image/png' })]);
+    expect(editor.media.assets()).toHaveLength(5);
+    expect(editor.media.error()).toContain('tối đa 3 ảnh');
+
+    const title = 'Tiêu đề mới cho bài cũ';
+    editor.form.patchValue({ title });
+    update.mockReturnValueOnce(of({ ...detail, title, version: 2 }));
+    expect(await editor.save(false)).toBe(true);
+    expect(update.mock.calls[0][1]).toMatchObject({
+      title,
+      media: { imageIds: media.map((asset) => asset.id) },
+    });
+    expect(update.mock.calls[0][2]).toBe(1);
+
+    editor.media.remove(editor.media.assets()[0].key);
+    expect(editor.media.assets()).toHaveLength(4);
+    update.mockReturnValueOnce(
+      of({ ...detail, title, version: 3, cover: media[1], media: media.slice(1) }),
+    );
+    expect(await editor.save(false)).toBe(true);
+    expect(update.mock.calls[1][1]).toMatchObject({
+      media: { imageIds: media.slice(1).map((asset) => asset.id) },
+    });
+    expect(update.mock.calls[1][2]).toBe(2);
   });
 
   it('locks type after Conversation and requires confirmation; accepted hidden must reopen', async () => {

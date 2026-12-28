@@ -65,7 +65,7 @@ function media(value: unknown, listingId: string): ListingMedia {
       type: 'IMAGE',
       mimeType: 'image/webp',
       durationSeconds: null,
-      position: integer(row['position'], { min: 0, max: 4, message: invalidMessage }),
+      position: integer(row['position'], { min: 0, message: invalidMessage }),
       isCover: boolean(row['isCover'], invalidMessage),
     };
   }
@@ -83,11 +83,7 @@ function media(value: unknown, listingId: string): ListingMedia {
       mimeType: row['mimeType'],
       position: null,
       isCover: false,
-      durationSeconds: integer(row['durationSeconds'], {
-        min: 1,
-        max: 180,
-        message: invalidMessage,
-      }),
+      durationSeconds: integer(row['durationSeconds'], { min: 1, message: invalidMessage }),
     };
   }
   return invalid();
@@ -125,7 +121,7 @@ function item(value: unknown): ListingItem {
 export function decodeListingPage(value: unknown, ownerId?: string): ListingPage {
   const row = record(value);
   if (!Array.isArray(row['data']) || row['data'].length > 48) invalid();
-  const data = row['data'].map(item);
+  const data = row['data'].map((entry) => item(entry));
   if (
     data.some((listing) =>
       ownerId
@@ -138,7 +134,7 @@ export function decodeListingPage(value: unknown, ownerId?: string): ListingPage
   if (nextCursor !== null && !/^[A-Za-z0-9_-]{1,2048}$/.test(nextCursor)) invalid();
   return { data, pagination: { nextCursor } };
 }
-/** Kiểm tra manifest media chi tiết đầy đủ, giữ quyết định truy cập của server. */
+/** Kiểm tra manifest media chi tiết đầy đủ, không áp lại giới hạn động lên bài cũ. */
 export function decodeListingDetail(value: unknown): ListingDetail {
   const row = record(value);
   const listing = item(row);
@@ -147,8 +143,6 @@ export function decodeListingDetail(value: unknown): ListingDetail {
   const images = assets.filter((asset): asset is ListingImage => asset.type === 'IMAGE');
   if (
     images.length < 1 ||
-    images.length > 5 ||
-    assets.length - images.length > 1 ||
     new Set(assets.map((asset) => asset.id)).size !== assets.length ||
     images.filter((image) => image.isCover).length !== 1 ||
     !images.some((image) => image.id === listing.cover.id && image.isCover)

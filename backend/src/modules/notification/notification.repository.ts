@@ -68,6 +68,12 @@ export class NotificationRepository {
       AND "updatedAt"<=${through}`;
   }
 
+  /** Xóa mềm toàn bộ notification của recipient, giữ nguyên updatedAt boundary. */
+  removeAll(userId: string, deletedAt: Date, tx: DatabaseTransaction) {
+    return tx.$executeRaw`UPDATE notifications SET "deletedAt"=${deletedAt}
+      WHERE "recipientId"=${userId}::uuid AND "deletedAt" IS NULL`;
+  }
+
   /** Đích lịch sử cần membership hiện tại; không suy quyền từ notification reference. */
   target(conversationId: string, userId: string, tx: DatabaseTransaction) {
     return tx.conversation.findFirst({

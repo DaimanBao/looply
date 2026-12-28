@@ -14,8 +14,8 @@ const row: ChatConversation = {
   id: 'chat',
   type: 'DIRECT',
   participants: [
-    { userId: 'me', displayName: 'Tên của tôi', status: 'ACTIVE' },
-    { userId: 'peer', displayName: 'Người đối thoại', status: 'ACTIVE' },
+    { userId: 'me', displayName: 'Tên của tôi', status: 'ACTIVE', avatarUrl: null },
+    { userId: 'peer', displayName: 'Người đối thoại', status: 'ACTIVE', avatarUrl: null },
   ],
   listing: null,
   unreadCount: 1,
@@ -36,10 +36,18 @@ function deferred<T>() {
 
 describe('InboxState', () => {
   let state: InboxState;
-  let api: { inbox: ReturnType<typeof vi.fn>; hide: ReturnType<typeof vi.fn> };
+  let api: {
+    inbox: ReturnType<typeof vi.fn>;
+    hide: ReturnType<typeof vi.fn>;
+    hideAll: ReturnType<typeof vi.fn>;
+  };
   let session: SessionService;
   beforeEach(async () => {
-    api = { inbox: vi.fn().mockResolvedValue(page), hide: vi.fn().mockResolvedValue(undefined) };
+    api = {
+      inbox: vi.fn().mockResolvedValue(page),
+      hide: vi.fn().mockResolvedValue(undefined),
+      hideAll: vi.fn().mockResolvedValue(undefined),
+    };
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -106,6 +114,20 @@ describe('InboxState', () => {
     state.reveal(row);
     expect(state.group()).toBe('DIRECT');
     expect(state.listingId()).toBe('');
+  });
+
+  it('hides all conversations once, clears confirmation and refreshes the inbox', async () => {
+    const wait = deferred<void>();
+    api.hideAll.mockReturnValueOnce(wait.promise);
+    api.inbox.mockResolvedValueOnce({ data: [], pagination: { nextCursor: null } });
+    state.confirmAll.set(true);
+    const hiding = state.hideAll();
+    expect(await state.hideAll()).toBe(false);
+    expect(api.hideAll).toHaveBeenCalledTimes(1);
+    wait.resolve();
+    expect(await hiding).toBe(true);
+    expect(state.confirmAll()).toBe(false);
+    expect(state.rows()).toEqual([]);
   });
 
   it('does not navigate on an old hide when account changes during the following refresh', async () => {

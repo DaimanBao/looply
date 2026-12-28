@@ -25,6 +25,7 @@ Media manages images/video attached to Listings: upload, preview, display, reord
 - **Optimization:** Auto-optimize/compress images + create Feed thumbnails; preserve aspect ratio without distortion. Valid video need not be transcoded; never auto-play while scrolling Feed.
 - **Integrity:** Never create/save Listing without valid uploaded image. Edits cannot save state with no images. Never delete old Media before replacement succeeds.
 - **Validation:** Backend independently validates from Frontend + rejects invalid files; explain reason so users can correct/retry.
+- **Legacy limits:** When configured limits decrease, existing Listings above the new limit must still load/display and remain editable (text/remove Media); current limits apply only when adding new Media.
 
 ## 4. Business Flow
 

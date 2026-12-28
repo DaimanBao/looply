@@ -11,7 +11,7 @@
   align-items: center;
   gap: 12px;
   padding: 18px 24px;
-  background: #fff;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
   flex-shrink: 0;
 }
@@ -19,12 +19,21 @@
   width: 42px;
   height: 42px;
   border-radius: 50%;
+  flex-shrink: 0;
+}
+span.header-avatar {
   background: var(--sky-tint);
   color: var(--sky);
   display: grid;
   place-items: center;
   font-weight: 700;
-  flex-shrink: 0;
+}
+.header-avatar ::ng-deep .avatar {
+  width: 42px;
+  height: 42px;
+  font-size: 1rem;
+  background: var(--sky-tint);
+  color: var(--sky);
 }
 .header-identity {
   flex: 1;
@@ -45,7 +54,7 @@
 .header-menu {
   border: 1px solid var(--line);
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
   color: var(--muted);
   width: 36px;
   height: 36px;
@@ -66,7 +75,7 @@
   gap: 12px;
   padding: 12px 24px;
   border-bottom: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   min-height: 76px;
   flex-shrink: 0;
 }
@@ -112,7 +121,7 @@
 }
 .proposal-toggle {
   padding: 8px 11px;
-  background: #edf4eb;
+  background: var(--pill-bg);
   color: var(--green);
   font-size: 0.73rem;
   flex-shrink: 0;
@@ -121,9 +130,9 @@
 .chat-feedback {
   margin: 0;
   padding: 8px 24px;
-  background: #fcf7eb;
+  background: var(--review-bg);
   font-size: 0.76rem;
-  color: #755119;
+  color: var(--warning-text);
 }
 .chat-feedback button {
   padding: 2px 6px;
@@ -133,14 +142,14 @@
   text-decoration: underline;
 }
 .error-feedback {
-  background: #fff1f0;
-  color: #96303a;
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 .confirmation {
-  background: #fcf7eb;
+  background: var(--review-bg);
   padding: 12px 24px;
   font-size: 0.8rem;
-  border-top: 1px solid #e9ddbd;
+  border-top: 1px solid var(--review-line);
   max-height: 200px;
   overflow: auto;
 }
