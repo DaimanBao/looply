@@ -31,7 +31,7 @@ const schema = z.object({
     ),
   AUTH_ALLOWED_ORIGINS: z.string().min(1),
   SMS_PROVIDER: z.enum(["fake", "http", "twilio", "telegram"]).default("fake"),
-  EMAIL_PROVIDER: z.enum(["fake", "http", "smtp"]).default("fake"),
+  EMAIL_PROVIDER: z.enum(["gmail_smtp", "smtp", "fake"]).default("gmail_smtp"),
   SMS_PROVIDER_URL: optionalUrl,
   SMS_PROVIDER_KEY: optionalSecret,
   TWILIO_ACCOUNT_SID: optionalSecret,
@@ -39,8 +39,6 @@ const schema = z.object({
   TWILIO_PHONE_NUMBER: optionalSecret,
   TELEGRAM_BOT_TOKEN: optionalSecret,
   TELEGRAM_CHAT_ID: optionalSecret,
-  EMAIL_PROVIDER_URL: optionalUrl,
-  EMAIL_PROVIDER_KEY: optionalSecret,
   SMTP_HOST: optionalSecret,
   SMTP_PORT: optionalPort,
   SMTP_SECURE: optionalBoolean,
@@ -83,14 +81,11 @@ export function loadAuthConfig(input: NodeJS.ProcessEnv, environment: Environmen
       config.MEDIA_PROVIDER === "local")
   )
     throw new Error("Production requires real message and media providers");
-  for (const channel of ["SMS", "EMAIL"] as const) {
-    if (
-      config[`${channel}_PROVIDER`] === "http" &&
-      (!config[`${channel}_PROVIDER_URL`]?.startsWith("https://") ||
-        !config[`${channel}_PROVIDER_KEY`])
-    )
-      throw new Error(`Invalid Auth configuration: ${channel}_PROVIDER`);
-  }
+  if (
+    config.SMS_PROVIDER === "http" &&
+    (!config.SMS_PROVIDER_URL?.startsWith("https://") || !config.SMS_PROVIDER_KEY)
+  )
+    throw new Error("Invalid Auth configuration: SMS_PROVIDER");
   if (
     (config.SMS_PROVIDER === "twilio" &&
       (!config.TWILIO_ACCOUNT_SID || !config.TWILIO_AUTH_TOKEN || !config.TWILIO_PHONE_NUMBER)) ||
@@ -98,7 +93,7 @@ export function loadAuthConfig(input: NodeJS.ProcessEnv, environment: Environmen
   )
     throw new Error("Invalid Auth configuration: SMS_PROVIDER");
   if (
-    config.EMAIL_PROVIDER === "smtp" &&
+    (config.EMAIL_PROVIDER === "gmail_smtp" || config.EMAIL_PROVIDER === "smtp") &&
     (!config.SMTP_HOST?.trim() ||
       config.SMTP_PORT === undefined ||
       config.SMTP_SECURE === undefined ||

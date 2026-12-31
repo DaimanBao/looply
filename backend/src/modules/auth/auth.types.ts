@@ -1,6 +1,7 @@
 import type { UserStatus } from "../../generated/prisma/client";
 
 export type { Principal } from "../../shared/types/authenticated-user";
+export type { EmailProvider, SendEmailPayload } from "./providers/email-provider";
 export const sensitiveOperations = [
   "CHANGE_PASSWORD",
   "CHANGE_EMAIL",

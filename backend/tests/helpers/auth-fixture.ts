@@ -4,6 +4,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../src/generated/prisma/client";
 import { createFeatures } from "../../src/features";
 import { FakeMessageProvider } from "../../src/modules/auth/providers/message-provider";
+import { FakeEmailProvider } from "../../src/modules/auth/providers/email-provider";
 import { loadAuthConfig } from "../../src/config/auth-config";
 import { hashPassword } from "../../src/modules/auth/security/password";
 import { createTestApp } from "./test-app";
@@ -49,11 +50,12 @@ export async function createAuthFixture(
       AUTH_OTP_PEPPER: randomBytes(48).toString("base64url"),
       AUTH_ALLOWED_ORIGINS: "http://localhost:4200",
       GOOGLE_CLIENT_ID: "fixture-google-audience",
+      EMAIL_PROVIDER: "fake",
     },
     "test",
   );
   const sms = new FakeMessageProvider();
-  const email = new FakeMessageProvider();
+  const email = new FakeEmailProvider();
   const googleCredentials = new Map<string, GoogleIdentity>();
   const objects = new Map<string, Buffer>();
   const deletedKeys: string[] = [];

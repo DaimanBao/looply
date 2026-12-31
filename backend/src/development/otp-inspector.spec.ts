@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createOtpInspector, inspectorConfig } from "./otp-inspector";
 import { FakeMessageProvider } from "../modules/auth/providers/message-provider";
+import { FakeEmailProvider } from "../modules/auth/providers/email-provider";
 import { otpDigest } from "../modules/auth/security/random";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -52,7 +53,7 @@ describe("Development OTP inspector", () => {
         {
           store: { eval: async () => null },
           sms: new FakeMessageProvider(),
-          email: new FakeMessageProvider(),
+          email: new FakeEmailProvider(),
           pepper: key,
         },
       ),
@@ -84,7 +85,7 @@ describe("Development OTP inspector", () => {
         {
           store: { eval: async () => null },
           sms: new FakeMessageProvider(),
-          email: new FakeMessageProvider(),
+          email: new FakeEmailProvider(),
           pepper: key,
         },
       ),
@@ -92,7 +93,7 @@ describe("Development OTP inspector", () => {
   });
   it("rejects browser/origin and unauthorized requests; returns only the matching live challenge", async () => {
     const sms = new FakeMessageProvider();
-    const email = new FakeMessageProvider();
+    const email = new FakeEmailProvider();
     const destination = "+84901234567";
     const challengeId = randomUUID();
     const code = String(Math.floor(Math.random() * 1000000)).padStart(6, "0");
