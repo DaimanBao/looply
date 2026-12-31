@@ -18,10 +18,11 @@
       type="button"
       aria-label="Làm mới hộp thư"
       title="Làm mới hộp thư"
+      [attr.aria-busy]="state.loading()"
       (click)="state.load()"
       [disabled]="state.loading()"
     >
-      ↻
+      <span class="refresh-icon" aria-hidden="true">↻</span>
     </button>
   </div>
 </header>

@@ -1,7 +1,7 @@
 <form
   class="filter-toolbar"
   [formGroup]="form"
-  (submit)="$event.preventDefault()"
+  (submit)="$event.preventDefault(); closeSuggestions()"
   aria-label="Tìm kiếm và lọc bài đăng"
 >
   <div class="toolbar-row">
@@ -76,13 +76,32 @@
   </div>
 
   <div class="toolbar-subrow">
-    <div class="inline-search">
+    <div
+      #searchContainer
+      class="inline-search"
+      (keydown.escape)="closeSuggestions()"
+    >
       <input
         type="search"
         formControlName="q"
         placeholder="Lọc theo tiêu đề bài đăng…"
         aria-label="Tìm theo tiêu đề"
+        aria-controls="discovery-suggestions"
+        autocomplete="off"
+        [attr.aria-expanded]="suggestionsOpen() && suggestions().length > 0"
+        (focus)="openSuggestions()"
       />
+      @if (suggestionsOpen() && suggestions().length > 0) {
+        <ul id="discovery-suggestions" class="suggestions" aria-label="Gợi ý tiêu đề">
+          @for (suggestion of suggestions(); track suggestion.id) {
+            <li>
+              <a [routerLink]="['/listings', suggestion.id]" (click)="closeSuggestions()">{{
+                suggestion.title
+              }}</a>
+            </li>
+          }
+        </ul>
+      }
     </div>
 
     @if (values().type === 'RENT') {
@@ -126,15 +145,6 @@
   @if (suggestionError()) {
     <p class="toolbar-status" role="status">Chưa tải được gợi ý. {{ suggestionError() }}</p>
   }
-  @if (suggestions().length) {
-    <ul class="suggestions" aria-label="Gợi ý tiêu đề">
-      @for (suggestion of suggestions(); track suggestion.id) {
-        <li>
-          <a [routerLink]="['/listings', suggestion.id]">{{ suggestion.title }}</a>
-        </li>
-      }
-    </ul>
-  }
   @if (provinceLoading() && tab() === 'nearby') {
     <p class="toolbar-status" role="status">Đang tải tỉnh/thành phố…</p>
   }
@@ -153,10 +163,17 @@
     @for (listing of store.items(); track listing.id) {
       <app-listing-card [listing]="listing" />
     }
+    @if (store.loading() || waiting()) {
+      @for (slot of [1, 2, 3, 4, 5, 6]; track slot) {
+        <div class="skeleton-card" aria-hidden="true">
+          <div class="skeleton skeleton-media"></div>
+          <div class="skeleton skeleton-text skeleton-title"></div>
+          <div class="skeleton skeleton-text"></div>
+          <div class="skeleton skeleton-text short"></div>
+        </div>
+      }
+    }
   </div>
-  @if (store.loading() || waiting()) {
-    <p class="feed-status" role="status">Đang tải bài đăng…</p>
-  }
   @if (store.error()) {
     <div class="feed-status notice" role="alert">
       {{ store.error() }}

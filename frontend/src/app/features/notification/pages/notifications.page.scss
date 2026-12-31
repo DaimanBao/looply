@@ -12,6 +12,11 @@
   padding: 0;
   list-style: none;
 }
+.notifications-skeleton {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0;
+}
 li {
   border: 1px solid var(--line);
   border-radius: 1rem;
@@ -21,10 +26,21 @@ li {
   justify-content: space-between;
   gap: 1rem;
   background: var(--surface);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+li:hover {
+  background: var(--surface-hover-soft);
+  border-color: var(--sky-pale);
 }
 li.unread {
-  border-left: 5px solid var(--sky);
+  box-shadow: inset 4px 0 var(--sky);
   background: var(--sky-tint);
+}
+li.unread:hover {
+  background: var(--surface-selected);
 }
 .notification-link {
   padding: 0;

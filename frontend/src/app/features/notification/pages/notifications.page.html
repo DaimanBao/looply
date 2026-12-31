@@ -31,7 +31,17 @@
     <p role="alert" class="notice warning">{{ state.error() }}</p>
   }
   @if (state.loading()) {
-    <p role="status">Đang tải thông báo…</p>
+    <div class="notifications-skeleton" role="status" aria-label="Đang tải thông báo…">
+      @for (slot of [1, 2, 3]; track slot) {
+        <div class="skeleton-row" aria-hidden="true">
+          <div class="skeleton skeleton-avatar"></div>
+          <div class="skeleton-row-copy">
+            <div class="skeleton skeleton-text skeleton-title"></div>
+            <div class="skeleton skeleton-text short"></div>
+          </div>
+        </div>
+      }
+    </div>
   }
   @if (!state.loading() && !state.error() && !state.items().length) {
     <div class="empty-state-card">

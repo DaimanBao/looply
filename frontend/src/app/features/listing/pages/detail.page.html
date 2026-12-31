@@ -6,7 +6,29 @@
   <a routerLink="/account/listings">Bài đăng của tôi</a>
 </nav>
 @if (loading()) {
-  <p role="status" class="detail-status">Đang tải bài đăng…</p>
+  <div class="detail-layout detail-skeleton" role="status" aria-label="Đang tải bài đăng…">
+    <div class="detail-skeleton-media">
+      <div class="skeleton skeleton-media" aria-hidden="true"></div>
+      <div class="detail-skeleton-tabs" aria-hidden="true">
+        <span class="skeleton detail-skeleton-chip"></span>
+        <span class="skeleton detail-skeleton-chip"></span>
+      </div>
+    </div>
+    <div class="detail-skeleton-copy" aria-hidden="true">
+      <div class="skeleton skeleton-text detail-skeleton-pill"></div>
+      <div class="skeleton skeleton-text detail-skeleton-heading"></div>
+      <div class="skeleton skeleton-text detail-skeleton-price"></div>
+      <div class="skeleton skeleton-text"></div>
+      <div class="skeleton skeleton-text"></div>
+      <div class="skeleton skeleton-text short"></div>
+      <div class="detail-skeleton-section">
+        <div class="skeleton skeleton-text detail-skeleton-subtitle"></div>
+        <div class="skeleton skeleton-text"></div>
+        <div class="skeleton skeleton-text"></div>
+        <div class="skeleton skeleton-text short"></div>
+      </div>
+    </div>
+  </div>
 }
 @if (error()) {
   <section class="card detail-status" role="alert">

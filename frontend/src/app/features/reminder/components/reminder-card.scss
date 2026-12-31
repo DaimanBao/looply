@@ -2,12 +2,19 @@
   display: block;
   flex-shrink: 0;
 }
+.reminder-slot {
+  display: flex;
+  flex-direction: column;
+  min-height: 96px;
+  margin-bottom: 16px;
+  animation: looply-pop-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 .reminder {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px 16px;
   background: var(--surface-panel);
-  margin-bottom: 16px;
+  margin-bottom: 0;
 }
 .heading {
   display: flex;
@@ -43,7 +50,19 @@ button {
 }
 .status {
   font-size: 0.875rem;
-  margin: 0 0 12px;
+  margin: 0;
+  padding: 10px 14px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-panel);
+}
+.reminder + .status {
+  margin-top: 8px;
 }
 @media (max-width: 600px) {
   ul {

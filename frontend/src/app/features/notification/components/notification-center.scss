@@ -9,8 +9,11 @@
   color: var(--ink, #0f172a);
   text-decoration: none;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
 }
 
 .bell-link:hover {
@@ -54,6 +57,7 @@
   align-items: center;
   gap: 12px;
   font-size: 0.88rem;
+  animation: looply-pop-in 160ms ease-out both;
 }
 
 .notification-toast p {

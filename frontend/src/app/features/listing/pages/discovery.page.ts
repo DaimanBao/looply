@@ -1,4 +1,15 @@
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -31,9 +42,11 @@ export class DiscoveryPage {
   readonly provinceLoading = signal(false);
   readonly validation = signal('');
   readonly suggestions = signal<ListingSuggestion[]>([]);
+  readonly suggestionsOpen = signal(false);
   readonly suggestionError = signal('');
   readonly suggesting = signal(false);
   readonly waiting = signal(true);
+  private readonly searchContainer = viewChild<ElementRef<HTMLElement>>('searchContainer');
   readonly form = new FormGroup({
     q: new FormControl('', { nonNullable: true }),
     type: new FormControl<DiscoveryFilters['type']>('', { nonNullable: true }),
@@ -69,9 +82,31 @@ export class DiscoveryPage {
       const next = this.session.identityVersion();
       if (next === identity) return;
       identity = next;
-      untracked(() => this.refresh());
+      untracked(() => {
+        this.suggestionsOpen.set(false);
+        this.refresh();
+      });
     });
     void this.loadProvinces();
+  }
+
+  /** Mở lại gợi ý khi focus ô tìm kiếm nếu từ khóa và danh sách vẫn còn. */
+  openSuggestions(): void {
+    if (this.form.controls.q.value.trim() && this.suggestions().length > 0)
+      this.suggestionsOpen.set(true);
+  }
+
+  closeSuggestions(): void {
+    this.suggestionsOpen.set(false);
+  }
+
+  /** Click ra ngoài ô tìm kiếm/dropdown thì đóng gợi ý. */
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: Event): void {
+    const target = event.target;
+    const container = this.searchContainer()?.nativeElement;
+    if (!container || !(target instanceof Node) || container.contains(target)) return;
+    this.suggestionsOpen.set(false);
   }
 
   /** Nạp danh mục server chung; lỗi không chặn khám phá toàn quốc. */
@@ -103,6 +138,7 @@ export class DiscoveryPage {
   /** Xóa trường tiền khi loại/đơn vị được chọn làm so sánh không hợp lệ. */
   private filtersChanged(): void {
     const values = this.form.getRawValue();
+    const queryChanged = values.q !== this.values().q;
     if (values.sort === 'RANDOM' && values.q.trim())
       this.form.controls.sort.setValue('NEWEST', { emitEvent: false });
     if (values.type !== 'RENT') this.form.controls.rentalUnit.setValue('', { emitEvent: false });
@@ -117,6 +153,7 @@ export class DiscoveryPage {
       );
     }
     this.values.set(this.form.getRawValue());
+    if (queryChanged) this.suggestionsOpen.set(!!values.q.trim());
     this.refresh();
   }
 
@@ -143,10 +180,12 @@ export class DiscoveryPage {
           next: (suggestions) => {
             this.suggestions.set(suggestions);
             this.suggesting.set(false);
+            if (!suggestions.length) this.suggestionsOpen.set(false);
           },
           error: (error: unknown) => {
             this.suggestionError.set(apiError(error));
             this.suggesting.set(false);
+            this.suggestionsOpen.set(false);
           },
         });
       }
