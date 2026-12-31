@@ -96,7 +96,8 @@ export class App {
   }
 
   scrollToTop(): void {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
   }
 
   /** Quay về trang đang chờ sau khi phiên được khôi phục tại màn hình đăng nhập. */

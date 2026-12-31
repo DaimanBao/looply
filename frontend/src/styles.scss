@@ -1,3 +1,13 @@
+html {
+  scroll-padding-top: 64px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 :root {
   --sky: #0284c7;
   --sky-hover: #0369a1;
@@ -125,6 +135,21 @@ button,
   justify-content: center;
   gap: 10px;
   line-height: 1.4;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+button:not(:disabled):active,
+.button:active {
+  transform: scale(0.98);
+}
+button:not([class]):hover:not(:disabled):not([aria-pressed='true']) {
+  background: var(--surface-muted);
+  border-color: var(--line);
+  color: var(--ink);
 }
 button:disabled {
   opacity: 0.55;
@@ -133,6 +158,11 @@ button:disabled {
 a {
   color: var(--green);
   text-underline-offset: 3px;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
 }
 :focus-visible {
   outline: 2px solid var(--sky);
@@ -183,10 +213,17 @@ small {
   background: var(--danger);
   color: var(--on-primary);
 }
+.danger:hover {
+  background: color-mix(in srgb, var(--danger) 88%, #000);
+}
 .danger-outline {
   border-color: var(--danger-line);
   color: var(--danger);
   background: var(--surface);
+}
+.danger-outline:hover {
+  background: var(--danger-bg);
+  border-color: var(--danger);
 }
 .text-button {
   padding: 0;
@@ -194,6 +231,10 @@ small {
   background: transparent;
   color: var(--green);
   text-decoration: underline;
+}
+.text-button:hover {
+  color: var(--sky-hover);
+  text-decoration-thickness: 2px;
 }
 .wide {
   width: 100%;
@@ -218,6 +259,71 @@ small {
   box-shadow: 0 1px 3px var(--shadow-soft);
   margin-bottom: 24px;
 }
+/* Skeleton shimmer dùng chung, chỉ animate transform/opacity để tránh reflow */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-muted);
+  border-radius: 8px;
+  pointer-events: none;
+  user-select: none;
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--surface-elevated), transparent);
+  animation: looply-shimmer 1.2s ease-in-out infinite;
+}
+.skeleton-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+.skeleton-media {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+}
+.skeleton-title {
+  height: 1rem;
+  width: 72%;
+}
+.skeleton-text {
+  height: 0.78rem;
+  width: 100%;
+}
+.skeleton-text.short {
+  width: 46%;
+}
+.skeleton-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.skeleton-row-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .form-card {
   max-width: 620px;
   margin-left: auto;
@@ -241,12 +347,26 @@ textarea {
   padding: 12px 14px;
   margin-top: 7px;
   font-size: 1rem;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
 }
 input[aria-invalid='true'],
 input.ng-invalid.ng-touched,
 select.ng-invalid.ng-touched,
 textarea.ng-invalid.ng-touched {
   border-color: var(--danger);
+}
+input:disabled,
+select:disabled,
+textarea:disabled {
+  background: var(--surface-muted);
+  border-color: var(--line);
+  color: var(--muted);
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 input[type='file'] {
   font-size: 0.85rem;
@@ -314,6 +434,26 @@ legend {
 }
 .notice button + button {
   margin-left: 8px;
+}
+app-feedback {
+  display: block;
+}
+.feedback-slot {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  margin-bottom: 16px;
+  animation: looply-pop-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.feedback-slot .notice {
+  flex: 1;
+  margin: 0;
+}
+.feedback-status {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 .error {
   color: var(--danger-text);
@@ -479,6 +619,13 @@ app-avatar {
   gap: 20px;
   padding: 22px 0;
   border-bottom: 1px solid var(--line);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.list-row:hover {
+  background: var(--surface-hover-soft);
 }
 .list-row h2 {
   font-size: 1rem;
@@ -553,8 +700,11 @@ app-avatar {
   text-decoration: none;
   font-weight: 500;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
 }
 .interactive-row:hover {
   background: var(--surface-muted);
@@ -616,9 +766,102 @@ app-avatar {
     margin-left: auto;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  button,
-  .button {
-    transition: background 0.15s ease;
+@keyframes looply-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes looply-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes looply-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes looply-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes looply-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes looply-page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+dialog[open] {
+  animation: looply-pop-in 160ms ease-out both;
+}
+dialog[open]::backdrop {
+  animation: looply-fade-in 160ms ease-out both;
+}
+::view-transition-group(root),
+::view-transition-image-pair(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-group(looply-page),
+::view-transition-image-pair(looply-page) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(looply-page) {
+  animation: looply-page-out 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  mix-blend-mode: normal;
+}
+::view-transition-new(looply-page) {
+  animation: looply-page-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  mix-blend-mode: normal;
+}
+@supports not (view-transition-name: none) {
+  .main-container > router-outlet + * {
+    animation: looply-page-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  dialog[open],
+  dialog[open]::backdrop {
+    animation: none !important;
+  }
+  .skeleton::after {
+    animation: none !important;
+    opacity: 0;
+  }
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

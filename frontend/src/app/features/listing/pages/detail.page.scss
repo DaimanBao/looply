@@ -116,6 +116,60 @@
   padding: 30px;
   text-align: center;
 }
+.detail-skeleton-media {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  align-self: start;
+}
+.detail-skeleton-media .skeleton-media {
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+}
+.detail-skeleton-tabs {
+  display: flex;
+  gap: 8px;
+}
+.detail-skeleton-chip {
+  width: 4.5rem;
+  height: 1.9rem;
+  border-radius: 9px;
+}
+.detail-skeleton-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.detail-skeleton-pill {
+  width: 4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+}
+.detail-skeleton-heading {
+  width: 85%;
+  height: 2rem;
+}
+.detail-skeleton-price {
+  width: 55%;
+  height: 1.6rem;
+}
+.detail-skeleton-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.detail-skeleton-subtitle {
+  width: 30%;
+  height: 1rem;
+}
 
 @media (max-width: 800px) {
   .detail-layout {

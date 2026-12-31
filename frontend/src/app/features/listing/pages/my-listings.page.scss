@@ -40,6 +40,8 @@ nav {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 24px;
+  min-height: 280px;
+  align-content: start;
 }
 
 article {
@@ -50,6 +52,14 @@ article {
   border-radius: 14px;
   overflow: hidden;
   min-width: 0;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+article:hover {
+  border-color: var(--sky-pale);
+  box-shadow: 0 8px 20px var(--shadow-card);
 }
 
 .content {

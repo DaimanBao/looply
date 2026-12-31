@@ -85,4 +85,42 @@ describe('Discovery interactions', () => {
     http.verify();
     expect(page.store.loading()).toBe(false);
   });
+  it('opens suggestions on typing and closes via outside click, escape, submit and refocus', async () => {
+    const { fixture, page, http } = await setup();
+    const element: HTMLElement = fixture.nativeElement;
+    http
+      .expectOne((r) => r.url === '/api/listings')
+      .flush({ data: [], pagination: { nextCursor: null } });
+    await fixture.whenStable();
+    page.form.controls.q.setValue('bàn');
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(page.suggesting()).toBe(true));
+    http
+      .expectOne((r) => r.url === '/api/listings/suggestions' && r.params.get('q') === 'bàn')
+      .flush({ data: [{ id: listingFixture().id, title: 'Bàn học bằng gỗ' }] });
+    http
+      .expectOne((r) => r.url === '/api/listings')
+      .flush({ data: [], pagination: { nextCursor: null } });
+    await fixture.whenStable();
+    expect(element.querySelector('.suggestions')).not.toBeNull();
+    document.body.click();
+    await fixture.whenStable();
+    expect(element.querySelector('.suggestions')).toBeNull();
+    const input = element.querySelector<HTMLInputElement>('.inline-search input')!;
+    input.dispatchEvent(new Event('focus'));
+    await fixture.whenStable();
+    expect(element.querySelector('.suggestions')).not.toBeNull();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(element.querySelector('.suggestions')).toBeNull();
+    input.dispatchEvent(new Event('focus'));
+    await fixture.whenStable();
+    expect(element.querySelector('.suggestions')).not.toBeNull();
+    element
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await fixture.whenStable();
+    expect(element.querySelector('.suggestions')).toBeNull();
+    http.verify();
+  });
 });

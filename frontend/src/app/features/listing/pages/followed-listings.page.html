@@ -15,14 +15,26 @@
     Thử lại
   </button>
 }
-<div class="followed-grid">
-  @for (listing of rows(); track listing.id) {
-    <app-listing-card [listing]="listing" />
-  }
-</div>
-@if (store.loading()) {
-  <p role="status">Đang tải bài theo dõi…</p>
-} @else if (!store.error() && !rows().length) {
+@if (store.loading() && !rows().length) {
+  <div class="followed-grid" role="status" aria-label="Đang tải bài theo dõi…">
+    @for (slot of [1, 2, 3]; track slot) {
+      <div class="skeleton-card" aria-hidden="true">
+        <div class="skeleton skeleton-media"></div>
+        <div class="skeleton skeleton-text skeleton-title"></div>
+        <div class="skeleton skeleton-text"></div>
+        <div class="skeleton skeleton-text short"></div>
+      </div>
+    }
+  </div>
+}
+@if (rows().length) {
+  <div class="followed-grid">
+    @for (listing of rows(); track listing.id) {
+      <app-listing-card [listing]="listing" />
+    }
+  </div>
+}
+@if (!store.loading() && !store.error() && !rows().length) {
   <div class="empty-state-card" role="status">
     <div class="empty-state-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">

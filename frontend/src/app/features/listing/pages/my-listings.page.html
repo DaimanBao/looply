@@ -34,8 +34,21 @@
   <p role="alert">{{ error() }}</p>
   <button class="secondary" (click)="retry()" [disabled]="loading()">Thử lại</button>
 }
-<div class="listing-grid">
-  @for (listing of rows(); track listing.id) {
+@if (loading() && !rows().length) {
+  <div class="listing-grid" role="status" aria-label="Đang tải bài đăng…">
+    @for (slot of [1, 2, 3]; track slot) {
+      <div class="skeleton-card" aria-hidden="true">
+        <div class="skeleton skeleton-media"></div>
+        <div class="skeleton skeleton-text skeleton-title"></div>
+        <div class="skeleton skeleton-text"></div>
+        <div class="skeleton skeleton-text short"></div>
+      </div>
+    }
+  </div>
+}
+@if (!loading() || rows().length) {
+  <div class="listing-grid">
+    @for (listing of rows(); track listing.id) {
     <article>
       <app-listing-media
         [listingId]="listing.id"
@@ -77,9 +90,7 @@
       </div>
     }
   }
-</div>
-@if (loading()) {
-  <p role="status">Đang tải bài đăng…</p>
+  </div>
 }
 @if (cursor() && !error()) {
   <button class="secondary" (click)="load()" [disabled]="loading()">Tải thêm</button>
