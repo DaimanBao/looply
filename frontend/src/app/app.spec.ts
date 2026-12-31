@@ -41,6 +41,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('nav')?.textContent).toContain('Đăng nhập');
     expect(compiled.querySelector('nav')?.textContent).not.toContain('Bảo mật');
+    expect(compiled.querySelector('nav')?.textContent).not.toContain('Cấu hình hệ thống');
   });
 
   it('toggles dark mode from the top bar and persists the local preference', async () => {
@@ -69,6 +70,7 @@ describe('App', () => {
     const element: HTMLElement = fixture.nativeElement;
     expect(element.querySelector('nav')?.textContent).toContain('Tài khoản đang chờ xóa');
     expect(element.querySelector('nav')?.textContent).not.toContain('Bảo mật');
+    expect(element.querySelector('nav')?.textContent).not.toContain('Cấu hình hệ thống');
     expect(element.querySelector('nav')?.textContent).toContain('Đăng xuất');
   });
 

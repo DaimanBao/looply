@@ -30,6 +30,17 @@ export class PublicConfigService {
     return this.pending;
   }
 
+  /** Áp dụng giá trị vừa lưu từ API quản trị để editor phản ánh ngay không cần tải lại trang. */
+  apply(config: PublicConfig): void {
+    this.config.set({ ...config });
+  }
+
+  /** Buộc đọc lại endpoint public khi cần đồng bộ nguồn chuẩn từ server. */
+  async refresh(): Promise<void> {
+    this.pending = undefined;
+    await this.load();
+  }
+
   private async fetch(): Promise<void> {
     try {
       const http = this.injector.get(HttpClient);

@@ -20,6 +20,7 @@ function user(overrides: Partial<User> = {}): User {
     usernameChangedAt: null,
     displayName: "Google User",
     status: "ACTIVE",
+    role: "USER",
     deletionRequestedAt: null,
     bio: null,
     avatarMediaId: null,

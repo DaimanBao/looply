@@ -204,6 +204,7 @@ describe('Listing editor orchestration', () => {
       phoneVerifiedAt: null,
       emailVerifiedAt: null,
       status: 'ACTIVE',
+      isAdmin: false,
       deletionRequestedAt: null,
       usernameChangedAt: null,
     });

@@ -1,13 +1,10 @@
 import type { SettingValueType } from "../../generated/prisma/client";
-import { defaultListingLimits, systemSettingSeeds, type ListingLimits } from "./settings.types";
-
-const limitsBounds: Record<keyof ListingLimits, { min: number; max: number }> = {
-  maxImages: { min: 1, max: 20 },
-  maxVideos: { min: 0, max: 10 },
-  maxImageSizeMb: { min: 1, max: 500 },
-  maxVideoSizeMb: { min: 1, max: 1000 },
-  maxVideoDurationSec: { min: 1, max: 3600 },
-};
+import {
+  defaultListingLimits,
+  listingLimitBounds,
+  systemSettingSeeds,
+  type ListingLimits,
+} from "./settings.types";
 
 type SettingRow = { key: string; value: string; valueType: SettingValueType };
 type SystemSettingsRepository = {
@@ -21,7 +18,7 @@ export function parseListingLimits(rows: readonly SettingRow[]): ListingLimits {
     const row = rows.find((item) => item.key === seed.key);
     if (!row || row.valueType !== "number") continue;
     const value = Number(row.value);
-    const bounds = limitsBounds[seed.limit];
+    const bounds = listingLimitBounds[seed.limit];
     if (Number.isInteger(value) && value >= bounds.min && value <= bounds.max)
       limits[seed.limit] = value;
   }

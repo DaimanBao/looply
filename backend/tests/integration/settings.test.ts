@@ -141,4 +141,154 @@ describe("Settings API with real PostgreSQL", () => {
       }),
     ).toBeNull();
   });
+
+  it("protects admin system settings with ACTIVE admin authorization", async () => {
+    const valid = {
+      maxImages: 4,
+      maxVideos: 1,
+      maxImageSizeMb: 5,
+      maxVideoSizeMb: 10,
+      maxVideoDurationSec: 30,
+    };
+    const bearer = { type: "bearer" as const };
+    await request(fixture.app).get("/api/admin/system-settings").expect(401);
+    await request(fixture.app)
+      .patch("/api/admin/system-settings")
+      .send(valid)
+      .expect(401);
+    await request(fixture.app)
+      .get("/api/admin/system-settings")
+      .auth(actor.token, bearer)
+      .expect(403);
+    await request(fixture.app)
+      .patch("/api/admin/system-settings")
+      .auth(actor.token, bearer)
+      .send(valid)
+      .expect(403);
+    await request(fixture.app)
+      .get("/api/users/me")
+      .auth(actor.token, bearer)
+      .expect(200)
+      .expect((response) => {
+        expect(response.body.isAdmin).toBe(false);
+      });
+    const adminUser = await fixture.user({ role: "ADMIN" });
+    const adminSession = await fixture.db.$transaction((tx) =>
+      fixture.sessions.create(adminUser, tx),
+    );
+    await request(fixture.app)
+      .get("/api/users/me")
+      .auth(adminSession.accessToken, bearer)
+      .expect(200)
+      .expect((response) => {
+        expect(response.body.isAdmin).toBe(true);
+      });
+    await request(fixture.app)
+      .get("/api/admin/system-settings")
+      .auth(adminSession.accessToken, bearer)
+      .expect(200)
+      .expect((response) => {
+        expect(response.headers["cache-control"]).toBe("no-store");
+        expect(response.body.defaults).toEqual({
+          maxImages: 3,
+          maxVideos: 1,
+          maxImageSizeMb: 5,
+          maxVideoSizeMb: 10,
+          maxVideoDurationSec: 30,
+        });
+        expect(response.body.settings).toHaveLength(5);
+        expect(response.body.settings).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              key: "listing.max_images",
+              valueType: "number",
+              description: expect.any(String),
+              updatedAt: expect.any(String),
+            }),
+          ]),
+        );
+      });
+  });
+
+  it("validates admin system settings and reflects saved values through public config immediately", async () => {
+    const adminUser = await fixture.user({ role: "ADMIN" });
+    const adminSession = await fixture.db.$transaction((tx) =>
+      fixture.sessions.create(adminUser, tx),
+    );
+    const bearer = { type: "bearer" as const };
+    const valid = {
+      maxImages: 6,
+      maxVideos: 2,
+      maxImageSizeMb: 8,
+      maxVideoSizeMb: 20,
+      maxVideoDurationSec: 90,
+    };
+    const before = await fixture.db.systemSetting.findMany({ orderBy: { key: "asc" } });
+    try {
+      await request(fixture.app)
+        .get("/api/config/public")
+        .expect(200)
+        .expect((response) => {
+          expect(response.body).toEqual({
+            maxImages: 3,
+            maxVideos: 1,
+            maxImageSizeMb: 5,
+            maxVideoSizeMb: 10,
+            maxVideoDurationSec: 30,
+          });
+        });
+      for (const invalid of [
+        {},
+        { ...valid, maxImages: 0 },
+        { ...valid, maxImages: 21 },
+        { ...valid, maxVideos: -1 },
+        { ...valid, maxImageSizeMb: 1.5 },
+        { ...valid, maxVideoSizeMb: "10" },
+        { ...valid, maxVideoDurationSec: 3601 },
+        { ...valid, unknown: 1 },
+      ])
+        await request(fixture.app)
+          .patch("/api/admin/system-settings")
+          .auth(adminSession.accessToken, bearer)
+          .send(invalid)
+          .expect(400)
+          .expect((response) => {
+            expect(response.body.error).toMatchObject({
+              code: "VALIDATION_ERROR",
+              message: "The request contains invalid values.",
+            });
+            expect(response.body.error.details.length).toBeGreaterThan(0);
+          });
+      expect(
+        (await fixture.db.systemSetting.findMany({ orderBy: { key: "asc" } })).map((row) => row.value),
+      ).toEqual(before.map((row) => row.value));
+      await request(fixture.app)
+        .patch("/api/admin/system-settings")
+        .auth(adminSession.accessToken, bearer)
+        .send(valid)
+        .expect(200)
+        .expect((response) => {
+          expect(response.body.limits).toEqual(valid);
+          expect(response.body.settings).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({ key: "listing.max_images", value: "6" }),
+              expect.objectContaining({ key: "listing.max_video_duration_sec", value: "90" }),
+            ]),
+          );
+        });
+      await request(fixture.app)
+        .get("/api/config/public")
+        .expect(200)
+        .expect((response) => {
+          expect(response.body).toEqual(valid);
+        });
+    } finally {
+      for (const row of before)
+        await fixture.db.systemSetting.update({
+          where: { key: row.key },
+          data: { value: row.value, updatedAt: row.updatedAt },
+        });
+      fixture.systemSettings.clearCache();
+    }
+  });
 });

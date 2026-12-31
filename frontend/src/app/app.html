@@ -122,6 +122,11 @@
           <div class="user-dropdown" role="menu">
             <a routerLink="/account" role="menuitem" (click)="closeUserMenu()">Tài khoản</a>
             <a routerLink="/account/sessions" role="menuitem" (click)="closeUserMenu()">Bảo mật</a>
+            @if (profileStore.profile()?.isAdmin) {
+              <a routerLink="/admin/system-settings" role="menuitem" (click)="closeUserMenu()">
+                Cấu hình hệ thống
+              </a>
+            }
             <button
               type="button"
               role="menuitem"
@@ -308,6 +313,32 @@
           </svg>
           <span class="nav-label">Bảo mật</span>
         </a>
+
+        @if (profileStore.profile()?.isAdmin) {
+          <span class="sidebar-divider" aria-hidden="true"></span>
+          <a
+            routerLink="/admin/system-settings"
+            routerLinkActive="active"
+            (click)="closeMobileDrawer()"
+            [title]="sidebarCollapsed() ? 'Cấu hình hệ thống' : ''"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+              <circle cx="9" cy="6" r="2" />
+              <circle cx="15" cy="12" r="2" />
+              <circle cx="8" cy="18" r="2" />
+            </svg>
+            <span class="nav-label">Cấu hình hệ thống</span>
+          </a>
+        }
       }
     </nav>
   </aside>

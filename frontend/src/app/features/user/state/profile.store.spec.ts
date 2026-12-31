@@ -21,6 +21,7 @@ const previousProfile: PrivateProfile = {
   phone: null,
   phoneVerifiedAt: null,
   status: 'ACTIVE',
+  isAdmin: false,
   deletionRequestedAt: null,
   usernameChangedAt: null,
 };

@@ -1,0 +1,92 @@
+<div class="page-heading">
+  <div class="heading-copy">
+    <span class="eyebrow">QUẢN TRỊ HỆ THỐNG</span>
+    <h1>Cấu hình hệ thống</h1>
+    <p class="muted">
+      Điều chỉnh giới hạn vận hành lưu trong cơ sở dữ liệu; giá trị mới có hiệu lực ngay cho trang
+      đăng bài.
+    </p>
+  </div>
+  <div class="page-actions sys-heading-actions">
+    <a class="button secondary" routerLink="/account">← Tài khoản</a>
+    <button
+      type="button"
+      class="secondary"
+      (click)="load()"
+      [disabled]="loading.busy() || state.busy()"
+    >
+      {{ loading.busy() ? 'Đang tải…' : 'Tải lại' }}
+    </button>
+  </div>
+</div>
+
+<app-feedback [state]="loading" />
+@if (loading.error()) {
+  <button type="button" class="secondary" (click)="load()">Thử lại</button>
+}
+
+@if (ready()) {
+  <section class="card settings-card">
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <fieldset [disabled]="loading.busy() || state.busy()">
+        <legend>Giới hạn đăng bài</legend>
+        <div class="settings-list">
+          @for (field of fields; track field.key) {
+            @let control = form.controls[field.key];
+            <div class="setting-row">
+              <div class="setting-copy">
+                <label [for]="'setting-' + field.key">{{ field.label }}</label>
+                <p class="muted">{{ field.description }}</p>
+                <small class="setting-meta">
+                  <code>{{ field.settingKey }}</code>
+                  @if (updatedAt(field.settingKey); as updated) {
+                    · Cập nhật {{ updated }}
+                  }
+                </small>
+              </div>
+              <div class="setting-input">
+                <div class="input-unit">
+                  <input
+                    type="number"
+                    step="1"
+                    inputmode="numeric"
+                    [id]="'setting-' + field.key"
+                    [formControlName]="field.key"
+                    [attr.aria-invalid]="control.touched && control.invalid ? 'true' : null"
+                    [attr.aria-describedby]="'setting-' + field.key + '-range'"
+                  />
+                  <span class="unit">{{ field.unit }}</span>
+                </div>
+                <small [id]="'setting-' + field.key + '-range'">
+                  Số nguyên {{ field.min }}–{{ field.max }} {{ field.unit }}
+                </small>
+                @if (control.touched && control.invalid) {
+                  <p class="field-error" role="alert">
+                    Giá trị phải là số nguyên từ {{ field.min }} đến {{ field.max }}.
+                  </p>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </fieldset>
+      <div class="form-actions">
+        <button
+          type="button"
+          class="secondary"
+          (click)="restoreDefaults()"
+          [disabled]="loading.busy() || state.busy()"
+        >
+          Khôi phục mặc định
+        </button>
+        <button type="submit" class="primary" [disabled]="!canSave()">
+          {{ state.busy() ? 'Đang lưu…' : 'Lưu thay đổi' }}
+        </button>
+      </div>
+      @if (!hasChanges() && form.valid) {
+        <p class="muted form-hint">Chưa có thay đổi nào cần lưu.</p>
+      }
+    </form>
+  </section>
+  <app-feedback [state]="state" />
+}

@@ -1,0 +1,154 @@
+:host {
+  display: block;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.heading-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 720px;
+}
+
+.heading-copy p {
+  max-width: 72ch;
+  margin-bottom: 0;
+  text-wrap: pretty;
+}
+
+.sys-heading-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+.sys-heading-actions > * {
+  white-space: nowrap;
+}
+
+.settings-card {
+  padding: 28px;
+}
+
+.settings-card fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.settings-card legend {
+  width: 100%;
+  padding: 0 0 12px;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 650;
+  letter-spacing: 0.03em;
+}
+
+.settings-list {
+  display: grid;
+  gap: 0;
+  margin-top: 18px;
+}
+
+.setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  gap: 24px;
+  align-items: start;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.setting-row:first-child {
+  padding-top: 0;
+}
+
+.setting-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.setting-copy label {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.setting-copy p {
+  margin: 0 0 6px;
+}
+
+.setting-meta {
+  margin: 0;
+  font-size: 0.78rem;
+}
+
+.setting-meta code {
+  background: var(--surface-muted);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 0.76rem;
+}
+
+.setting-input small {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+}
+
+.input-unit {
+  position: relative;
+}
+
+.input-unit input {
+  margin-top: 0;
+  padding-right: 76px;
+}
+
+.unit {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+.field-error {
+  margin: 6px 0 0;
+  color: var(--danger-text);
+  font-size: 0.82rem;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+
+.form-hint {
+  margin: 12px 0 0;
+  text-align: right;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 700px) {
+  .setting-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .form-actions button {
+    width: 100%;
+  }
+}

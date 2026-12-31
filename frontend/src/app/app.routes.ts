@@ -1,7 +1,14 @@
 import { Routes } from '@angular/router';
 import { activeGuard, publicGuard, sessionGuard } from './core/auth/auth.guards';
+import { adminGuard } from './features/admin/guards/admin.guard';
 import { listingEditorGuard } from './features/listing/guards/listing-editor.guard';
 export const routes: Routes = [
+  {
+    path: 'admin/system-settings',
+    canActivate: [activeGuard, adminGuard],
+    loadComponent: () =>
+      import('./features/admin/pages/system-settings.page').then((m) => m.SystemSettingsPage),
+  },
   {
     path: 'account/notifications',
     canActivate: [activeGuard],

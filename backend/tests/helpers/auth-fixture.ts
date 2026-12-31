@@ -122,6 +122,7 @@ export async function createAuthFixture(
       verified?: boolean;
       password?: string;
       status?: "ACTIVE" | "PENDING_DELETION";
+      role?: "USER" | "ADMIN";
     } = {},
   ) {
     const id = randomUUID();
@@ -137,6 +138,7 @@ export async function createAuthFixture(
         email: options.email,
         emailVerifiedAt: options.verified ? new Date() : null,
         status: options.status ?? "ACTIVE",
+        role: options.role ?? "USER",
         deletionRequestedAt: options.status === "PENDING_DELETION" ? new Date() : null,
       },
     });

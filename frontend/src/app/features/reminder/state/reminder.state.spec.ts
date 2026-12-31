@@ -151,6 +151,7 @@ describe('ReminderState', () => {
       phone: null,
       phoneVerifiedAt: null,
       status: 'ACTIVE',
+      isAdmin: false,
       province: { code: '01', name: 'Province' },
       avatarUrl: null,
       bio: null,

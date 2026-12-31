@@ -45,4 +45,26 @@ describe('PublicConfigService', () => {
     expect(() => decodePublicConfig({ maxImages: 0 })).toThrow();
     http.verify();
   });
+
+  it('applies saved admin limits and can refresh from the public endpoint', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const service = TestBed.inject(PublicConfigService);
+    const http = TestBed.inject(HttpTestingController);
+    const updated = {
+      maxImages: 5,
+      maxVideos: 2,
+      maxImageSizeMb: 7,
+      maxVideoSizeMb: 14,
+      maxVideoDurationSec: 60,
+    };
+    service.apply(updated);
+    expect(service.config()).toEqual(updated);
+    const pending = service.refresh();
+    http.expectOne('/api/config/public').flush(updated);
+    await pending;
+    expect(service.config()).toEqual(updated);
+    http.verify();
+  });
 });

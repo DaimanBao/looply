@@ -130,6 +130,7 @@ describe("Auth/User migration compatibility", () => {
         "0006_chat_module",
         "0007_chat_reservation_version",
         "0008_settings",
+        "0009_user_role",
       ]);
       for (const row of result.rows) {
         const body = readFileSync(

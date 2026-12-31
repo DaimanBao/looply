@@ -1,5 +1,9 @@
 import { z } from "zod";
-import type { ThemePreference } from "./settings.types";
+import {
+  listingLimitBounds,
+  type ListingLimits,
+  type ThemePreference,
+} from "./settings.types";
 
 export const themeSchema = z.enum(["light", "dark", "system"]);
 export const languageSchema = z
@@ -21,6 +25,22 @@ export const userSettingsPatchSchema = z
   });
 
 export type UserSettingsPatch = z.infer<typeof userSettingsPatchSchema>;
+
+function listingLimit(key: keyof ListingLimits) {
+  const { min, max } = listingLimitBounds[key];
+  return z.number().int().min(min).max(max);
+}
+
+/** PATCH cấu hình vận hành yêu cầu đủ 5 khóa số nguyên trong giới hạn đã duyệt. */
+export const listingLimitsSchema = z.strictObject({
+  maxImages: listingLimit("maxImages"),
+  maxVideos: listingLimit("maxVideos"),
+  maxImageSizeMb: listingLimit("maxImageSizeMb"),
+  maxVideoSizeMb: listingLimit("maxVideoSizeMb"),
+  maxVideoDurationSec: listingLimit("maxVideoDurationSec"),
+});
+
+export type ListingLimitsInput = z.infer<typeof listingLimitsSchema>;
 
 /** Chuẩn hóa theme từ database/input về đúng tập giá trị đã duyệt. */
 export function validTheme(value: string): ThemePreference {

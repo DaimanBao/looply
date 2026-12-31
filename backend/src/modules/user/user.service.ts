@@ -41,6 +41,7 @@ function privateProfile(user: Profile) {
     phone: user.phone,
     phoneVerifiedAt: user.phoneVerifiedAt,
     status: user.status,
+    isAdmin: user.role === "ADMIN",
     deletionRequestedAt: user.deletionRequestedAt,
     usernameChangedAt: user.usernameChangedAt,
   };
