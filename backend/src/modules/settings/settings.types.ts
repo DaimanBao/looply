@@ -21,6 +21,15 @@ export const defaultListingLimits: ListingLimits = {
   maxVideoDurationSec: 30,
 };
 
+/** Giới hạn hợp lệ dùng chung cho parse DB, validation PATCH và OpenAPI PublicConfig. */
+export const listingLimitBounds: Record<keyof ListingLimits, { min: number; max: number }> = {
+  maxImages: { min: 1, max: 20 },
+  maxVideos: { min: 0, max: 10 },
+  maxImageSizeMb: { min: 1, max: 500 },
+  maxVideoSizeMb: { min: 1, max: 1000 },
+  maxVideoDurationSec: { min: 1, max: 3600 },
+};
+
 export type SystemSettingSeed = {
   key: string;
   limit: keyof ListingLimits;

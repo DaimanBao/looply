@@ -46,7 +46,12 @@ export class SessionService {
     )
       throw unauthorized();
     if (active && session.user.status !== "ACTIVE") throw forbidden();
-    return { userId: session.userId, sessionId: session.id, status: session.user.status };
+    return {
+      userId: session.userId,
+      sessionId: session.id,
+      status: session.user.status,
+      role: session.user.role,
+    };
   }
 
   /** Kiểm tra lại phiên/tài khoản sau khi lấy khóa thay đổi, ngăn race giữa xác thực và thu hồi. */

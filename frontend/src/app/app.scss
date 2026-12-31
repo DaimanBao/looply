@@ -296,6 +296,18 @@
   font-weight: 600;
 }
 
+.sidebar-divider {
+  display: block;
+  height: 1px;
+  margin: 8px 4px;
+  background: var(--line);
+}
+
+.sidebar.collapsed .sidebar-divider {
+  width: 32px;
+  margin: 8px auto;
+}
+
 .shell-content {
   flex: 1;
   min-width: 0;

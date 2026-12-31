@@ -18,6 +18,11 @@ enum UserStatus {
   DELETED
 }
 
+enum UserRole {
+  USER
+  ADMIN
+}
+
 enum OtpChannel {
   SMS
   EMAIL
@@ -126,6 +131,7 @@ model User {
   usernameChangedAt        DateTime?                 @db.Timestamptz(3)
   displayName              String                    @db.VarChar(60)
   status                   UserStatus                @default(ACTIVE)
+  role                     UserRole                  @default(USER)
   deletionRequestedAt      DateTime?                 @db.Timestamptz(3)
   bio                      String?                   @db.VarChar(300)
   avatarMediaId            String?                   @unique @db.Uuid

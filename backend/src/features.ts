@@ -38,6 +38,7 @@ import { createChatModule } from "./modules/chat";
 import { createNotificationModule } from "./modules/notification";
 import { createReminderModule } from "./modules/reminder";
 import {
+  AdminSystemSettingsService,
   createSettingsController,
   createSettingsRouter,
   SettingsRepository,
@@ -107,6 +108,11 @@ export function createFeatures(
   const settingsRepository = new SettingsRepository(db);
   const systemSettings = new SystemSettingsService(settingsRepository);
   const userSettings = new UserSettingsService(settingsRepository, auth.sessions);
+  const adminSystemSettings = new AdminSystemSettingsService(
+    settingsRepository,
+    auth.sessions,
+    systemSettings,
+  );
   const listingMedia = new ListingMediaService(listingMediaRepository, storage, systemSettings);
   const listingUploads = new ListingUploadService(
     listingMedia,
@@ -154,6 +160,7 @@ export function createFeatures(
     reminders,
     systemSettings,
     userSettings,
+    adminSystemSettings,
     routers: [
       ...auth.routers,
       chat.router,
@@ -178,7 +185,10 @@ export function createFeatures(
         auth.sessions,
         systemSettings,
       ),
-      createSettingsRouter(createSettingsController(systemSettings, userSettings), auth.sessions),
+      createSettingsRouter(
+        createSettingsController(systemSettings, userSettings, adminSystemSettings),
+        auth.sessions,
+      ),
     ],
   };
 }

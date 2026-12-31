@@ -25,6 +25,7 @@ export interface PrivateProfile extends PublicProfile {
   phone: string | null;
   phoneVerifiedAt: string | null;
   status: AccountStatus;
+  isAdmin: boolean;
   deletionRequestedAt: string | null;
   usernameChangedAt: string | null;
 }
@@ -86,6 +87,18 @@ export const DEFAULT_PUBLIC_CONFIG: PublicConfig = {
   maxVideoSizeMb: 10,
   maxVideoDurationSec: 30,
 };
+export interface SystemSettingEntry {
+  key: string;
+  value: string;
+  valueType: 'number' | 'boolean' | 'string';
+  description: string;
+  updatedAt: string;
+}
+export interface AdminSystemSettings {
+  settings: SystemSettingEntry[];
+  limits: PublicConfig;
+  defaults: PublicConfig;
+}
 export type ThemePreference = 'light' | 'dark' | 'system';
 export interface UserSettings {
   theme: ThemePreference;

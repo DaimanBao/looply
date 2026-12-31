@@ -1115,6 +1115,110 @@
         "x-implementation-status": "implemented"
       }
     },
+    "/api/admin/system-settings": {
+      "get": {
+        "operationId": "getAdminSystemSettings",
+        "summary": "Read full system settings metadata and effective listing limits as an administrator.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSystemSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-implementation-status": "implemented"
+      },
+      "patch": {
+        "operationId": "updateAdminSystemSettings",
+        "summary": "Validate and persist listing limits in system_settings as an administrator, invalidating public config cache.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicConfig"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSystemSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-implementation-status": "implemented"
+      }
+    },
     "/api/provinces": {
       "get": {
         "operationId": "listProvinces",
@@ -6068,6 +6172,9 @@
           "status": {
             "$ref": "#/components/schemas/AccountStatus"
           },
+          "isAdmin": {
+            "type": "boolean"
+          },
           "deletionRequestedAt": {
             "anyOf": [
               {
@@ -6105,6 +6212,7 @@
           "phone",
           "phoneVerifiedAt",
           "status",
+          "isAdmin",
           "deletionRequestedAt",
           "usernameChangedAt"
         ]
@@ -6219,6 +6327,63 @@
           "maxImageSizeMb",
           "maxVideoSizeMb",
           "maxVideoDurationSec"
+        ]
+      },
+      "AdminSystemSetting": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "valueType": {
+            "type": "string",
+            "enum": [
+              "number",
+              "boolean",
+              "string"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "valueType",
+          "description",
+          "updatedAt"
+        ]
+      },
+      "AdminSystemSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "settings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminSystemSetting"
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PublicConfig"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/PublicConfig"
+          }
+        },
+        "required": [
+          "settings",
+          "limits",
+          "defaults"
         ]
       },
       "UserSettings": {
