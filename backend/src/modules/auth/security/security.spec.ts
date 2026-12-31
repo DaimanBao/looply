@@ -156,6 +156,42 @@ describe("Authentication security boundaries", () => {
       TELEGRAM_CHAT_ID: "fixture-chat",
     });
   });
+  it("refuses the temporary Telegram adapter in production", () => {
+    const production = {
+      AUTH_JWT_SECRET: "a".repeat(48),
+      AUTH_OTP_PEPPER: "b".repeat(48),
+      GOOGLE_CLIENT_ID: "fixture",
+      AUTH_ALLOWED_ORIGINS: "https://example.com",
+      REDIS_URL: "redis://localhost:6380/0",
+      SMS_PROVIDER: "telegram",
+      TELEGRAM_BOT_TOKEN: "fixture-token",
+      TELEGRAM_CHAT_ID: "fixture-chat",
+      EMAIL_PROVIDER: "gmail_smtp",
+      SMTP_HOST: "smtp.gmail.com",
+      SMTP_PORT: "465",
+      SMTP_SECURE: "true",
+      SMTP_USER: "sender@example.com",
+      SMTP_PASS: "fixture-app-password",
+      MEDIA_PROVIDER: "s3",
+      S3_ENDPOINT: "https://s3.example.com",
+      S3_BUCKET: "fixture-bucket",
+      S3_ACCESS_KEY_ID: "fixture-access-key",
+      S3_SECRET_ACCESS_KEY: "fixture-storage-secret",
+    };
+    expect(() => loadAuthConfig(production, "production")).toThrow("Production requires real");
+    expect(
+      loadAuthConfig(
+        {
+          ...production,
+          SMS_PROVIDER: "twilio",
+          TWILIO_ACCOUNT_SID: "ACfixture",
+          TWILIO_AUTH_TOKEN: "fixture-token",
+          TWILIO_PHONE_NUMBER: "+17312488764",
+        },
+        "production",
+      ).SMS_PROVIDER,
+    ).toBe("twilio");
+  });
   it("allows a missing Google client ID until Google sign-in is used", () => {
     const input = {
       AUTH_JWT_SECRET: "a".repeat(48),

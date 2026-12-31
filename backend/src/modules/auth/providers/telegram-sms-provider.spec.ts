@@ -46,11 +46,14 @@ describe("Telegram SMS adapter", () => {
     const provider = new TelegramSmsProvider("fixture-token", "fixture-chat", async () => {
       throw new Error("sensitive provider content 123456");
     });
-    await expect(provider.send("+84912345678", "123456")).rejects.toMatchObject({
+    const error = await provider.send("+84912345678", "123456").catch((value: unknown) => value);
+    expect(error).toMatchObject({
       status: 503,
       code: "AUTH_UNAVAILABLE",
       message: "Authentication is temporarily unavailable.",
     });
+    expect(JSON.stringify(error)).not.toContain("fixture-");
+    expect(String(error)).not.toContain("123456");
   });
 
   it("maps request timeout to a generic unavailable error", async () => {

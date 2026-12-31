@@ -25,11 +25,15 @@ describe("Structured logger redaction", () => {
         AUTH_JWT_SECRET: "fixture-signing-key",
         AUTH_OTP_PEPPER: "fixture-otp-pepper",
         REDIS_URL: "fixture-redis-connection",
+        TELEGRAM_CHAT_ID: "fixture-telegram-chat-top",
+        TELEGRAM_WEBHOOK_SECRET: "fixture-telegram-webhook-secret-top",
         provider: {
           S3_SECRET_ACCESS_KEY: "fixture-storage-key",
           SMS_PROVIDER_KEY: "fixture-sms-key",
           TWILIO_AUTH_TOKEN: "fixture-twilio-token",
           TELEGRAM_BOT_TOKEN: "fixture-telegram-token",
+          TELEGRAM_CHAT_ID: "fixture-telegram-chat",
+          TELEGRAM_WEBHOOK_SECRET: "fixture-telegram-webhook-secret",
           SMTP_PASS: "fixture-smtp-password",
         },
         req: {

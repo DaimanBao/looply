@@ -77,6 +77,7 @@ export function loadAuthConfig(input: NodeJS.ProcessEnv, environment: Environmen
   if (
     environment === "production" &&
     (config.SMS_PROVIDER === "fake" ||
+      config.SMS_PROVIDER === "telegram" ||
       config.EMAIL_PROVIDER === "fake" ||
       config.MEDIA_PROVIDER === "local")
   )

@@ -275,6 +275,38 @@ describe("OTP and one-use proof security in real Redis", () => {
       fixture.ephemeral.consumeOtp(binding, afterLock.challengeId, afterLock.code),
     ).resolves.toBeUndefined();
   });
+  it("enforces OTP resend cooldown and cancels the current code after five wrong HTTP attempts", async () => {
+    const user = await fixture.user();
+    if (!user.phone) throw new Error("Missing fixture phone");
+    const phone = user.phone;
+    const requestOtp = () =>
+      request(fixture.app)
+        .post("/api/auth/otp/request")
+        .send({ purpose: "LOGIN_PHONE", destination: phone });
+    const first = await requestOtp();
+    expect(first.status).toBe(202);
+    expect(first.body).toEqual({ challengeId: expect.any(String), expiresIn: 300 });
+    const code = fixture.sms.lastCode(phone);
+    if (!code) throw new Error("Missing fake OTP");
+    expect(JSON.stringify(first.body)).not.toContain(code);
+    const resend = await requestOtp();
+    expect(resend.status).toBe(429);
+    expect(resend.body.error.code).toBe("OTP_LIMIT");
+    const wrong = code === "000000" ? "000001" : "000000";
+    for (let index = 0; index < 5; index++)
+      await request(fixture.app)
+        .post("/api/auth/login/phone")
+        .send({ phone, challengeId: first.body.challengeId, code: wrong })
+        .expect(401);
+    await request(fixture.app)
+      .post("/api/auth/login/phone")
+      .send({ phone, challengeId: first.body.challengeId, code })
+      .expect(401);
+    const identity = fixture.prefix + "otp-identity:" + digest(phone);
+    expect(
+      await fixture.redis.eval("return redis.call('EXISTS',KEYS[1])", [identity + ":lock"], []),
+    ).toBe(1);
+  });
   it("binds proof to action/session and rejects reuse, expiry and unavailable Redis", async () => {
     const proof = await fixture.ephemeral.issueProof("session:CHANGE_PASSWORD");
     await expect(fixture.ephemeral.consumeProof(proof, "other:CHANGE_PHONE")).rejects.toMatchObject(
