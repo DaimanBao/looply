@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { FakeMessageProvider } from "../modules/auth/providers/message-provider";
+import type { FakeEmailProvider } from "../modules/auth/providers/email-provider";
 import { otpDigest } from "../modules/auth/security/random";
 import type { ScriptStore } from "../modules/auth/redis/redis-store";
 
@@ -18,7 +19,7 @@ return raw`;
 export interface InspectorDependencies {
   store: ScriptStore;
   sms: FakeMessageProvider;
-  email: FakeMessageProvider;
+  email: FakeEmailProvider;
   pepper: string;
   namespace?: string;
 }

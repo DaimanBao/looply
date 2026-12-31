@@ -4,6 +4,7 @@ import { loadConfig } from "./config/environment";
 import { loadAuthConfig } from "./config/auth-config";
 import { createOtpInspector, inspectorConfig } from "./development/otp-inspector";
 import { FakeMessageProvider } from "./modules/auth/providers/message-provider";
+import { FakeEmailProvider } from "./modules/auth/providers/email-provider";
 
 /** Khởi động backend đã lắp ghép và giữ tín hiệu tiến trình ngoài ứng dụng HTTP tái sử dụng. */
 async function main(): Promise<void> {
@@ -14,11 +15,11 @@ async function main(): Promise<void> {
   const { sms, email } = backend.features.providers;
   if (
     inspector &&
-    (!(sms instanceof FakeMessageProvider) || !(email instanceof FakeMessageProvider))
+    (!(sms instanceof FakeMessageProvider) || !(email instanceof FakeEmailProvider))
   )
     throw new Error("Inspector requires fake providers");
   const tool =
-    inspector && sms instanceof FakeMessageProvider && email instanceof FakeMessageProvider
+    inspector && sms instanceof FakeMessageProvider && email instanceof FakeEmailProvider
       ? createOtpInspector(config.environment, inspector, {
           store: backend.features.redis,
           sms,

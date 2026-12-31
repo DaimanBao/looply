@@ -86,6 +86,7 @@ describe("Authentication security boundaries", () => {
       GOOGLE_CLIENT_ID: "fixture",
       AUTH_ALLOWED_ORIGINS: "https://example.com",
       REDIS_URL: "redis://localhost:6380/0",
+      EMAIL_PROVIDER: "fake",
     };
     expect(() => loadAuthConfig(input, "production")).toThrow("Production requires real");
     expect(() => loadAuthConfig(input, "test")).toThrow("dedicated nonzero Redis");
@@ -106,6 +107,7 @@ describe("Authentication security boundaries", () => {
       GOOGLE_CLIENT_ID: "fixture",
       AUTH_ALLOWED_ORIGINS: "https://example.com",
       REDIS_URL: "redis://localhost:6380/0",
+      EMAIL_PROVIDER: "fake",
       SMS_PROVIDER: "twilio",
     };
     expect(() => loadAuthConfig(input, "development")).toThrow(
@@ -134,6 +136,7 @@ describe("Authentication security boundaries", () => {
       GOOGLE_CLIENT_ID: "fixture",
       AUTH_ALLOWED_ORIGINS: "https://example.com",
       REDIS_URL: "redis://localhost:6380/0",
+      EMAIL_PROVIDER: "fake",
       SMS_PROVIDER: "telegram",
     };
     expect(() => loadAuthConfig(input, "development")).toThrow(
@@ -159,37 +162,32 @@ describe("Authentication security boundaries", () => {
       AUTH_OTP_PEPPER: "b".repeat(48),
       AUTH_ALLOWED_ORIGINS: "https://example.com",
       REDIS_URL: "redis://localhost:6380/0",
+      EMAIL_PROVIDER: "fake",
     };
     expect(loadAuthConfig(input, "development").GOOGLE_CLIENT_ID).toBeUndefined();
     expect(
       loadAuthConfig({ ...input, GOOGLE_CLIENT_ID: "" }, "development").GOOGLE_CLIENT_ID,
     ).toBeUndefined();
   });
-  it("requires SMTP settings when EMAIL_PROVIDER is smtp and defaults sender to SMTP_USER", () => {
+  it("defaults EMAIL_PROVIDER to gmail_smtp and accepts legacy smtp with SMTP settings", () => {
     const input = {
       AUTH_JWT_SECRET: "a".repeat(48),
       AUTH_OTP_PEPPER: "b".repeat(48),
       GOOGLE_CLIENT_ID: "fixture",
       AUTH_ALLOWED_ORIGINS: "https://example.com",
       REDIS_URL: "redis://localhost:6380/0",
-      EMAIL_PROVIDER: "smtp",
+      SMTP_HOST: "smtp.gmail.com",
+      SMTP_PORT: "587",
+      SMTP_SECURE: "false",
+      SMTP_USER: "sender@gmail.com",
+      SMTP_PASS: "fixture-app-password",
     };
-    expect(() => loadAuthConfig(input, "development")).toThrow(
+    expect(() => loadAuthConfig({ ...input, SMTP_HOST: "" }, "development")).toThrow(
       /^Invalid Auth configuration: EMAIL_PROVIDER$/,
     );
-    const config = loadAuthConfig(
-      {
-        ...input,
-        SMTP_HOST: "smtp.gmail.com",
-        SMTP_PORT: "587",
-        SMTP_SECURE: "false",
-        SMTP_USER: "sender@gmail.com",
-        SMTP_PASS: "fixture-app-password",
-      },
-      "development",
-    );
+    const config = loadAuthConfig(input, "development");
     expect(config).toMatchObject({
-      EMAIL_PROVIDER: "smtp",
+      EMAIL_PROVIDER: "gmail_smtp",
       SMTP_HOST: "smtp.gmail.com",
       SMTP_PORT: 587,
       SMTP_SECURE: false,
@@ -197,15 +195,15 @@ describe("Authentication security boundaries", () => {
       SMTP_PASS: "fixture-app-password",
       SMTP_FROM: "sender@gmail.com",
     });
+    expect(loadAuthConfig({ ...input, EMAIL_PROVIDER: "smtp" }, "development")).toMatchObject({
+      EMAIL_PROVIDER: "smtp",
+    });
     expect(
       loadAuthConfig(
         {
           ...input,
-          SMTP_HOST: "smtp.gmail.com",
           SMTP_PORT: "465",
           SMTP_SECURE: "true",
-          SMTP_USER: "sender@gmail.com",
-          SMTP_PASS: "fixture-app-password",
           SMTP_FROM: "Looply <no-reply@example.com>",
         },
         "development",

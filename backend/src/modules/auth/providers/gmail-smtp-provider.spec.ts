@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SmtpEmailProvider } from "./smtp-email-provider";
+import { GmailSmtpProvider } from "./gmail-smtp-provider";
 
 const config = {
   host: "smtp.gmail.com",
@@ -13,19 +13,25 @@ const config = {
 
 /** Chỉ thay transport gửi thư; cấu hình kết nối vẫn đi qua createTransport thật của adapter. */
 function mockTransport(sendMail: ReturnType<typeof vi.fn>) {
-  // Transport giả chỉ cần sendMail cho contract OTP; các method mạng khác không được gọi.
+  // Transport giả chỉ cần sendMail cho contract email; các method mạng khác không được gọi.
   const transport = { sendMail } as unknown as ReturnType<typeof nodemailer.createTransport>;
   return vi.spyOn(nodemailer, "createTransport").mockReturnValue(transport);
 }
 
-describe("SMTP email adapter", () => {
+describe("Gmail SMTP email adapter", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("sends a clean OTP email with HTML and plain-text fallback", async () => {
+  it("creates a Gmail transport and forwards the email payload", async () => {
     const sendMail = vi.fn().mockResolvedValue({ accepted: ["user@example.com"] });
     const createTransport = mockTransport(sendMail);
-    const provider = new SmtpEmailProvider(config);
-    await expect(provider.send("user@example.com", "123456")).resolves.toBeUndefined();
+    const provider = new GmailSmtpProvider(config);
+    const payload = {
+      to: "user@example.com",
+      subject: "Your Looply verification code",
+      text: "Your Looply verification code is 123456. It expires in 5 minutes.",
+      html: "<!doctype html><p>123456</p>",
+    };
+    await expect(provider.sendEmail(payload)).resolves.toBeUndefined();
     expect(createTransport).toHaveBeenCalledWith({
       host: "smtp.gmail.com",
       port: 587,
@@ -36,30 +42,20 @@ describe("SMTP email adapter", () => {
       socketTimeout: 5000,
     });
     expect(sendMail).toHaveBeenCalledOnce();
-    const message = sendMail.mock.calls[0]?.[0] as {
-      from: string;
-      to: string;
-      subject: string;
-      text: string;
-      html: string;
-    };
-    expect(message).toMatchObject({
-      from: config.from,
-      to: "user@example.com",
-      subject: "Your Looply verification code",
-    });
-    expect(message.text).toContain("123456");
-    expect(message.text).toContain("5 minutes");
-    expect(message.html).toContain("<!doctype html>");
-    expect(message.html).toContain("123456");
-    expect(message.html).toContain("5 minutes");
+    expect(sendMail.mock.calls[0]?.[0]).toEqual({ from: config.from, ...payload });
   });
 
   it("maps SMTP send failures to generic unavailable errors without leaking details", async () => {
     const sendMail = vi.fn().mockRejectedValue(new Error("sensitive smtp error 123456"));
     mockTransport(sendMail);
-    const provider = new SmtpEmailProvider(config);
-    await expect(provider.send("user@example.com", "123456")).rejects.toMatchObject({
+    const provider = new GmailSmtpProvider(config);
+    await expect(
+      provider.sendEmail({
+        to: "user@example.com",
+        subject: "Your Looply verification code",
+        html: "<p>123456</p>",
+      }),
+    ).rejects.toMatchObject({
       status: 503,
       code: "AUTH_UNAVAILABLE",
       message: "Authentication is temporarily unavailable.",
