@@ -1,5 +1,6 @@
 import { Component, OnDestroy, inject, input, output, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { OtpProof, OtpPurpose } from '../../../core/http/api.models';
 import { AuthApi } from '../data-access/auth.api';
 import { ActionState } from '../../../shared/ui/action-state';
@@ -25,6 +26,11 @@ export class OtpInput implements OnDestroy {
   });
   private timer?: ReturnType<typeof setInterval>;
   private requestedDestination = '';
+
+  /** Đồng bộ proof sau khi control đã cập nhật giá trị và validator. */
+  constructor() {
+    this.code.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.publish());
+  }
 
   /** Yêu cầu metadata thật; đổi đích sẽ vô hiệu hóa proof đã phát. */
   async request(): Promise<void> {
