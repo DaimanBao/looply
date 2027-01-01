@@ -22,10 +22,10 @@
       <button
         type="button"
         [attr.aria-pressed]="mode() === 'password'"
-        (click)="mode.set('password')"
+        (click)="setMode('password')"
       >
         Tên đăng nhập</button
-      ><button type="button" [attr.aria-pressed]="mode() === 'phone'" (click)="mode.set('phone')">
+      ><button type="button" [attr.aria-pressed]="mode() === 'phone'" (click)="setMode('phone')">
         Số điện thoại
       </button>
     </div>
@@ -52,14 +52,17 @@
         <label
           >Số điện thoại<input
             type="tel"
-            [formControl]="phone"
+            formControlName="phone"
             autocomplete="tel"
             placeholder="+84…"
-            (input)="proof.set(null)" /></label
+            (input)="proof.set(null)"
+            [attr.aria-invalid]="
+              form.controls.phone.touched && form.controls.phone.invalid
+            " /></label
         ><small>Dùng định dạng quốc tế, ví dụ +84901234567.</small>
         <app-otp-input
           purpose="LOGIN_PHONE"
-          [destination]="phone.valid ? phone.value : ''"
+          [destination]="form.controls.phone.valid ? form.controls.phone.value : ''"
           (proof)="proof.set($event)"
         />
       }
